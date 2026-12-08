@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -456,6 +456,68 @@ abstract class StoreContract {
             total += store.account(p).orElseThrow().balance().amount();
         }
         assertEquals(6 * 1000 - 100, total);
+    }
+
+    @Test
+    void tuningKeepsValuesReasonsAndVersions() throws Exception {
+        var t = new sh.aki.ballast.core.tuning.TuningStore(store);
+        t.migrate();
+        t.migrate();
+        assertEquals(java.util.Map.of(), t.load());
+        t.set("job.miner", 0.95, sh.aki.ballast.core.tuning.Mode.AUTO, "AUTO", "measured 1600");
+        t.set("land", 1.2, sh.aki.ballast.core.tuning.Mode.MANUAL, "ADMIN", "set by hand");
+        var knobs = t.load();
+        assertEquals(0.95, knobs.get("job.miner").value());
+        assertEquals(sh.aki.ballast.core.tuning.Mode.MANUAL, knobs.get("land").mode());
+        long v1 = t.saveVersion("first");
+        t.set("job.miner", 0.9, sh.aki.ballast.core.tuning.Mode.AUTO, "AUTO", "again");
+        t.set("job.farmer", 1.1, sh.aki.ballast.core.tuning.Mode.AUTO, "AUTO", "new");
+        t.note("job.fisher", 1.0, "DRIFT", "far off");
+        var log = t.log(10);
+        assertEquals(5, log.size());
+        assertEquals("DRIFT", log.getFirst().kind());
+        assertEquals(1.0, log.get(4).before());
+        assertEquals(0.95, log.get(2).before());
+        assertEquals(2, t.after(log.get(2).id(), 10).size());
+        assertEquals(log.getFirst().id(), t.lastLogId());
+
+        // Rolling back fixes the version's values and resets values it didn't have; hand-set ones stay.
+        t.set("land", 1.5, sh.aki.ballast.core.tuning.Mode.MANUAL, "ADMIN", "by hand");
+        assertTrue(t.restore(v1));
+        assertEquals(false, t.restore(v1 + 100));
+        knobs = t.load();
+        assertEquals(0.95, knobs.get("job.miner").value());
+        assertEquals(sh.aki.ballast.core.tuning.Mode.FIXED, knobs.get("job.miner").mode());
+        assertEquals(1.0, knobs.get("job.farmer").value());
+        assertEquals(1.5, knobs.get("land").value());
+        assertEquals("first", t.versions(10).getFirst().note());
+
+        // One run a day, whoever asks first.
+        assertTrue(t.claimDay(20_000));
+        assertEquals(false, t.claimDay(20_000));
+        assertEquals(false, t.claimDay(19_999));
+        assertTrue(t.claimDay(20_001));
+    }
+
+    @Test
+    void flowsTellMadeMoneyFromMovedMoney() throws Exception {
+        var t = new sh.aki.ballast.core.tuning.TuningStore(store);
+        t.migrate();
+        long since = clock.get();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        store.deposit(alice, Money.of(300), Reason.JOB, "miner");
+        store.withdraw(bob, Money.of(50), Reason.FEE, "market");
+        store.transfer(alice, bob, Money.of(100), Reason.PAY, null);
+        var f = t.flows(since);
+        assertEquals(Long.valueOf(2000), f.in().get(Reason.STARTING));
+        assertEquals(Long.valueOf(300), f.in().get(Reason.JOB));
+        assertEquals(Long.valueOf(50), f.out().get(Reason.FEE));
+        assertEquals(null, f.in().get(Reason.PAY));
+        assertEquals(2250, f.supply());
+        assertEquals(2, f.accounts());
+        assertEquals(2300, f.totalIn());
+        assertEquals(0, t.flows(clock.get() + 1000).totalIn());
     }
 
     @Test

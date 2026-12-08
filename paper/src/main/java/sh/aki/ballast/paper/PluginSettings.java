@@ -16,7 +16,22 @@ import sh.aki.ballast.core.Money;
 record PluginSettings(String serverName, String language, Currency currency, DatabaseSettings database,
         String tablePrefix, long hourlyIncome, boolean jobs, int maxJobs, Market.Settings market,
         boolean marketEnabled, Auctions.Settings auctions, boolean auctionsEnabled,
-        Orders.Settings orders, boolean ordersEnabled, Shops.Settings shops, boolean shopsEnabled) {
+        Orders.Settings orders, boolean ordersEnabled, Shops.Settings shops, boolean shopsEnabled,
+        Land.Settings land, boolean landEnabled) {
+
+    private static Land.Settings landSettings(FileConfiguration c) {
+        int size = Math.max(1, c.getInt("land.standard-size", 32));
+        org.bukkit.Material tool = org.bukkit.Material.matchMaterial(c.getString("land.tool", "golden_shovel"));
+        return new Land.Settings(java.util.Set.copyOf(c.getStringList("land.worlds")),
+                tool == null || !tool.isItem() ? org.bukkit.Material.GOLDEN_SHOVEL : tool,
+                Math.max(1, c.getInt("land.min-width", 5)), Math.max(1, c.getLong("land.max-area", 40_000)),
+                Math.max(0, c.getInt("land.gap", 5)), Math.max(1, c.getInt("land.max-claims", 5)),
+                share(c.getDouble("land.refund", 0.5)), Math.max(0, c.getInt("land.grace-days", 7)),
+                new sh.aki.ballast.core.land.LandPricing(Math.max(1, c.getLong("balance.hourly-income", 1000)),
+                        (long) size * size, Math.max(0, c.getDouble("land.price-hours", 5)),
+                        Math.max(0, c.getDouble("land.tax-hours-per-week", 1)),
+                        Math.max(0, c.getDouble("land.extra-tax-per-claim", 0.25))));
+    }
 
     static PluginSettings load(FileConfiguration c, Path folder) throws IOException {
         String server = c.getString("server-name", "").trim();
@@ -65,7 +80,9 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
                 c.getBoolean("market.orders.enabled", true),
                 new Shops.Settings(share(c.getDouble("shops.sales-fee", 0)), Math.max(1, c.getInt("shops.max-shops",
                         20)), c.getBoolean("shops.teleport", true)),
-                c.getBoolean("shops.enabled", true));
+                c.getBoolean("shops.enabled", true),
+                landSettings(c),
+                c.getBoolean("land.enabled", true));
     }
 
     private static double share(double v) {

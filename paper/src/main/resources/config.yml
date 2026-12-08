@@ -88,3 +88,28 @@ shops:
   max-shops: 20
   # Let players go to a shop from /shop list and /shop find (shops on this server only).
   teleport: true
+
+# Land (/land): players buy land and choose who may do what on it.
+land:
+  enabled: true
+  # Worlds where land can be claimed. Empty: every world.
+  worlds: []
+  # Left click and right click with this to pick two corners.
+  tool: golden_shovel
+  # Smallest side, in blocks, and the largest area.
+  min-width: 5
+  max-area: 40000
+  # Blocks to keep between one player's land and another's.
+  gap: 5
+  # Pieces of land per player (on all servers).
+  max-claims: 5
+  # Prices come from balance.hourly-income: land of standard-size × standard-size costs price-hours of
+  # income, and its tax costs tax-hours-per-week a week. Each further piece makes a player's tax this much dearer.
+  standard-size: 32
+  price-hours: 5
+  tax-hours-per-week: 1
+  extra-tax-per-claim: 0.25
+  # Share of the price given back when land is given up or made smaller.
+  refund: 0.5
+  # Days of unpaid tax before land is let go.
+  grace-days: 7

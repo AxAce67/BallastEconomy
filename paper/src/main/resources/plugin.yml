@@ -37,6 +37,12 @@ permissions:
   ballast.trade:
     description: Trade with other players face to face.
     default: true
+  ballast.land:
+    description: Claim and manage land.
+    default: true
+  ballast.land.admin:
+    description: Make server-run areas, manage any land and pass through protection (/land bypass).
+    default: op
   ballast.admin:
     description: Give, take and set money, and see anyone's history.
     default: op

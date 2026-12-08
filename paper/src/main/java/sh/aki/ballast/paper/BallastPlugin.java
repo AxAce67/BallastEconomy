@@ -13,6 +13,7 @@ import sh.aki.ballast.core.jobs.JobStore;
 import sh.aki.ballast.core.market.AuctionStore;
 import sh.aki.ballast.core.market.MarketStore;
 import sh.aki.ballast.core.market.OrderStore;
+import sh.aki.ballast.core.land.LandStore;
 import sh.aki.ballast.core.shop.ShopStore;
 
 /** The plugin on each game server. */
@@ -28,6 +29,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile JobService jobs;
     private volatile Market market;
     private volatile Shops shops;
+    private volatile Land land;
     private volatile Auctions auctions;
     private volatile Orders orders;
     private Trades trades;
@@ -86,6 +88,19 @@ public final class BallastPlugin extends JavaPlugin {
                     });
                 }
             }
+            if (settings.landEnabled()) {
+                LandStore landStore = new LandStore(store);
+                landStore.migrate();
+                land = new Land(this, landStore, settings.land());
+                land.load();
+                accounts.every(600_000, () -> {
+                    try {
+                        land.collect();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException("Could not collect land tax", e);
+                    }
+                });
+            }
             if (settings.shopsEnabled()) {
                 ShopStore shopStore = new ShopStore(store);
                 shopStore.migrate();
@@ -121,6 +136,10 @@ public final class BallastPlugin extends JavaPlugin {
         if (shops != null) {
             getServer().getPluginManager().registerEvents(new ShopListener(this, shops), this);
         }
+        if (land != null) {
+            getServer().getPluginManager().registerEvents(new LandListener(this, land), this);
+            getServer().getScheduler().runTaskTimer(this, land::draw, 20, 10);
+        }
         trades = new Trades(this);
         getServer().getPluginManager().registerEvents(trades, this);
         if (jobs != null) {
@@ -138,6 +157,9 @@ public final class BallastPlugin extends JavaPlugin {
             }
             if (shops != null) {
                 new ShopCommands(this).register(event.registrar());
+            }
+            if (land != null) {
+                new LandCommands(this, land).register(event.registrar());
             }
             if (auctions != null) {
                 new AuctionCommands(this, auctions).register(event.registrar());
@@ -186,6 +208,9 @@ public final class BallastPlugin extends JavaPlugin {
             if (shops != null) {
                 shops.settings(settings.shops());
             }
+            if (land != null) {
+                land.settings(settings.land());
+            }
             if (auctions != null) {
                 auctions.settings(settings.auctions());
             }
@@ -225,6 +250,11 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when buy orders are off. */
     Orders orders() {
         return orders;
+    }
+
+    /** Null when land is off. */
+    Land land() {
+        return land;
     }
 
     /** Null when shops are off. */

@@ -12,6 +12,7 @@ import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.jobs.JobStore;
 import sh.aki.ballast.core.market.AuctionStore;
 import sh.aki.ballast.core.market.MarketStore;
+import sh.aki.ballast.core.market.OrderStore;
 import sh.aki.ballast.core.shop.ShopStore;
 
 /** The plugin on each game server. */
@@ -28,6 +29,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Market market;
     private volatile Shops shops;
     private volatile Auctions auctions;
+    private volatile Orders orders;
     private Trades trades;
     private Dialogs dialogs;
     private String serverName;
@@ -59,6 +61,18 @@ public final class BallastPlugin extends JavaPlugin {
                         throw new IllegalStateException("Could not close expired listings", e);
                     }
                 });
+                if (settings.ordersEnabled()) {
+                    OrderStore orderStore = new OrderStore(store, marketStore);
+                    orderStore.migrate();
+                    orders = new Orders(this, orderStore, settings.orders());
+                    accounts.every(60_000, () -> {
+                        try {
+                            orders.expire();
+                        } catch (java.sql.SQLException e) {
+                            throw new IllegalStateException("Could not close expired buy orders", e);
+                        }
+                    });
+                }
                 if (settings.auctionsEnabled()) {
                     AuctionStore auctionStore = new AuctionStore(store, marketStore);
                     auctionStore.migrate();
@@ -128,6 +142,9 @@ public final class BallastPlugin extends JavaPlugin {
             if (auctions != null) {
                 new AuctionCommands(this, auctions).register(event.registrar());
             }
+            if (orders != null) {
+                new OrderCommands(this, orders).register(event.registrar());
+            }
             new TradeCommands(this, trades).register(event.registrar());
         });
         if (getServer().getPluginManager().getPlugin("Vault") != null
@@ -172,6 +189,9 @@ public final class BallastPlugin extends JavaPlugin {
             if (auctions != null) {
                 auctions.settings(settings.auctions());
             }
+            if (orders != null) {
+                orders.settings(settings.orders());
+            }
             if (jobs != null) {
                 jobs.configure(JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")), settings.maxJobs(),
                         settings.hourlyIncome());
@@ -195,6 +215,16 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when the market is off. */
     Market market() {
         return market;
+    }
+
+    /** Null when auctions are off. */
+    Auctions auctions() {
+        return auctions;
+    }
+
+    /** Null when buy orders are off. */
+    Orders orders() {
+        return orders;
     }
 
     /** Null when shops are off. */

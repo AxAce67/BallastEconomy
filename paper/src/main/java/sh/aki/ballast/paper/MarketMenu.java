@@ -98,6 +98,14 @@ final class MarketMenu {
         menu.set(51, button(Material.ENDER_CHEST, m.get(player, "mail.title"),
                 m.get(player, "mail.count", Placeholder.unparsed("count", Integer.toString(mail)))),
                 c -> mailbox(player));
+        if (plugin.auctions() != null) {
+            menu.set(52, button(Material.BELL, m.get(player, "auction.title")),
+                    c -> plugin.auctions().menu(player, 0, false));
+        }
+        if (plugin.orders() != null && view.page() == 0) {
+            menu.set(45, button(Material.WRITABLE_BOOK, m.get(player, "order.title")),
+                    c -> plugin.orders().menu(player, 0, null, false));
+        }
         player.openInventory(menu.getInventory());
     }
 

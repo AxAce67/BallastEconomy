@@ -14,6 +14,8 @@ public enum Reason {
     TRADE,
     /** Money held for an auction bid, or given back when outbid. The note says which. */
     AUCTION,
+    /** Money held for a buy order, or given back when it is cancelled or runs out. */
+    ORDER,
     /** A fee kept by the server (listing fee, sales fee). The note says what for. */
     FEE,
     /** An admin giving, taking or setting money. */

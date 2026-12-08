@@ -15,7 +15,8 @@ import sh.aki.ballast.core.Money;
 /** What config.yml says. */
 record PluginSettings(String serverName, String language, Currency currency, DatabaseSettings database,
         String tablePrefix, long hourlyIncome, boolean jobs, int maxJobs, Market.Settings market,
-        boolean marketEnabled, Auctions.Settings auctions, boolean auctionsEnabled, Shops.Settings shops, boolean shopsEnabled) {
+        boolean marketEnabled, Auctions.Settings auctions, boolean auctionsEnabled,
+        Orders.Settings orders, boolean ordersEnabled, Shops.Settings shops, boolean shopsEnabled) {
 
     static PluginSettings load(FileConfiguration c, Path folder) throws IOException {
         String server = c.getString("server-name", "").trim();
@@ -59,6 +60,9 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
                         Math.max(0, c.getInt("market.auctions.extend-seconds", 60)),
                         Math.max(1, c.getInt("market.auctions.max-auctions", 5))),
                 c.getBoolean("market.auctions.enabled", true),
+                new Orders.Settings(Math.max(1, c.getInt("market.orders.days", 7)),
+                        Math.max(1, c.getInt("market.orders.max-orders", 10))),
+                c.getBoolean("market.orders.enabled", true),
                 new Shops.Settings(share(c.getDouble("shops.sales-fee", 0)), Math.max(1, c.getInt("shops.max-shops",
                         20)), c.getBoolean("shops.teleport", true)),
                 c.getBoolean("shops.enabled", true));

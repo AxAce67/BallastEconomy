@@ -59,6 +59,13 @@ market:
   # Open listings per player.
   max-listings: 10
 
+  # Buy orders (/orders): ask for an item at a price; the money is held until sellers fill the order.
+  orders:
+    enabled: true
+    # Days before an order closes and the rest of its money comes back.
+    days: 7
+    max-orders: 10
+
   # Auctions (/auction): the highest bid when time runs out wins. Bids are held until outbid.
   # The sales fee above applies to the winning bid.
   auctions:

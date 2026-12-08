@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -267,6 +267,81 @@ abstract class StoreContract {
             total += store.account(b).orElseThrow().balance().amount();
         }
         assertEquals(6 * 1000 - 100, total);
+    }
+
+    @Test
+    void buyOrdersHoldMoneyAndPaySellers() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        sh.aki.ballast.core.market.OrderStore orders = new sh.aki.ballast.core.market.OrderStore(store, market);
+        orders.migrate();
+        orders.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        assertEquals(Status.NOT_ENOUGH, orders.place(alice, "C", "coal", "Coal", 200, Money.of(10), clock.get()
+                + 1_000_000, "t").status());
+        long id = orders.place(alice, "C", "coal", "Coal", 64, Money.of(10), clock.get() + 1_000_000, "t").id();
+        assertEquals(Money.of(360), store.account(alice).orElseThrow().balance());
+        assertEquals(1, orders.open("coal", 0, 10).size());
+
+        assertEquals(Status.INVALID, orders.fill(id, alice, 1, List.of("C"), 0).status());
+        assertEquals(Status.TOO_MUCH, orders.fill(id, bob, 65, List.of("C"), 0).status());
+        assertEquals(Status.OK, orders.fill(id, bob, 40, List.of("C40"), 0.1).status());
+        assertEquals(Money.of(1360), store.account(bob).orElseThrow().balance());
+        assertEquals(24, orders.get(id).remaining());
+        assertEquals(1, market.mailCount(alice));
+
+        // Cancelling gives back the money for the 24 not filled.
+        assertTrue(orders.cancel(id, alice));
+        assertEquals(Money.of(600), store.account(alice).orElseThrow().balance());
+        assertEquals(Status.NO_ACCOUNT, orders.fill(id, bob, 1, List.of("C"), 0).status());
+
+        // Filling all of it closes it; an order that runs out gives the rest back.
+        long all = orders.place(alice, "D", "dirt", "Dirt", 10, Money.of(1), clock.get() + 1_000_000, "t").id();
+        assertEquals(Status.OK, orders.fill(all, bob, 10, List.of("D"), 0).status());
+        assertEquals("FILLED", orders.get(all).status());
+        long late = orders.place(alice, "S", "sand", "Sand", 10, Money.of(5), clock.get() + 100, "t").id();
+        assertEquals(Money.of(540), store.account(alice).orElseThrow().balance());
+        clock.addAndGet(1_000);
+        assertEquals(1, orders.expire(10).size());
+        assertEquals("EXPIRED", orders.get(late).status());
+        assertEquals(Money.of(590), store.account(alice).orElseThrow().balance());
+        assertEquals(List.of(), orders.mine(alice));
+    }
+
+    @Test
+    void twoSellersCannotFillTheSamePart() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        sh.aki.ballast.core.market.OrderStore orders = new sh.aki.ballast.core.market.OrderStore(store, market);
+        orders.migrate();
+        store.open(alice, "Alice", START);
+        long id = orders.place(alice, "C", "coal", "Coal", 10, Money.of(10), clock.get() + 1_000_000, "t").id();
+        List<UUID> sellers = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            UUID s = UUID.randomUUID();
+            sellers.add(s);
+            store.open(s, "s" + i, START);
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        List<Future<Status>> tries = new ArrayList<>();
+        for (UUID s : sellers) {
+            tries.add(pool.submit(() -> orders.fill(id, s, 4, List.of("C"), 0).status()));
+        }
+        int filled = 0;
+        for (Future<Status> f : tries) {
+            if (f.get() == Status.OK) {
+                filled++;
+            }
+        }
+        pool.shutdown();
+        assertTrue(filled <= 2);
+        assertEquals(10 - 4 * filled, orders.get(id).remaining());
+        long paid = 0;
+        for (UUID s : sellers) {
+            paid += store.account(s).orElseThrow().balance().amount() - 1000;
+        }
+        assertEquals(40L * filled, paid);
     }
 
     @Test

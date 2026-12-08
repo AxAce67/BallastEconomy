@@ -426,6 +426,78 @@ public final class EconomyStore {
         return e instanceof SQLException s && s.getSQLState() != null && s.getSQLState().startsWith("40");
     }
 
+    /**
+     * Runs other work (a job payout, a sale) in one transaction with the money it moves: both happen or neither.
+     * Committed when {@code keep} says so. Retried from the start if it collided with other work.
+     */
+    public <T> T transaction(TxWork<T> work, java.util.function.Predicate<T> keep) throws SQLException {
+        return inTransaction(c -> work.run(new Tx(c)), keep);
+    }
+
+    /** A connection for reads outside a transaction; close it when done. */
+    public Connection connection() throws SQLException {
+        return db.getConnection();
+    }
+
+    /** A table name with the configured prefix. */
+    public String table(String name) {
+        return prefix + name;
+    }
+
+    public Dialect dialect() {
+        return dialect;
+    }
+
+    /** Milliseconds since the epoch, from the store's clock. */
+    public long now() {
+        return clock.getAsLong();
+    }
+
+    @FunctionalInterface
+    public interface TxWork<T> {
+        T run(Tx tx) throws SQLException;
+    }
+
+    /** The open transaction: its connection, and money moves recorded in the ledger like any other. */
+    public final class Tx {
+
+        private final Connection connection;
+
+        private Tx(Connection connection) {
+            this.connection = connection;
+        }
+
+        public Connection connection() {
+            return connection;
+        }
+
+        public Status deposit(UUID to, Money amount, Reason reason, String note) throws SQLException {
+            if (amount.amount() == 0) {
+                return Status.INVALID;
+            }
+            Status s = credit(connection, to, amount);
+            if (s == Status.OK) {
+                record(connection, null, to, amount, reason, note);
+            }
+            return s;
+        }
+
+        public Status withdraw(UUID from, Money amount, Reason reason, String note) throws SQLException {
+            if (amount.amount() == 0) {
+                return Status.INVALID;
+            }
+            Status s = debit(connection, from, amount);
+            if (s == Status.OK) {
+                record(connection, from, null, amount, reason, note);
+            }
+            return s;
+        }
+
+        public Money balance(UUID id) throws SQLException {
+            return EconomyStore.this.balance(connection, id);
+        }
+    }
+
     @FunctionalInterface
     private interface Work<T> {
         T run(Connection c) throws SQLException;

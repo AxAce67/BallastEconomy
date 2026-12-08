@@ -1,0 +1,242 @@
+# Jobs: players earn money and levels by playing. A player can be in several at once (max-jobs in config.yml).
+#
+# Each action pays points. Points become money at a rate worked out from balance.hourly-income in config.yml
+# and the job's points-per-hour, so a player working steadily in any job earns about the same per hour.
+# To make one thing pay more than another, change its points; to make a whole job pay more, lower its
+# points-per-hour (or raise hourly-income for every job).
+#
+# A reward is a number (points, and the same xp), or {points: 10, xp: 20}.
+# Targets are block, item or entity ids (diamond_ore, zombie); * matches anything (*_log). Exact ids win.
+#
+# Actions: break, place, harvest (fully grown crops), kill, fish, craft, smelt, brew, enchant (per level),
+# breed, tame, shear, trade (villagers, by item bought), explore (first player into a chunk; target "chunk").
+# Blocks placed by players pay nothing when broken, and mobs from spawners pay nothing.
+
+leveling:
+  max-level: 100
+  # Level n needs xp-base * n ^ xp-exponent xp to reach the next level.
+  xp-base: 100
+  xp-exponent: 1.6
+  # Each level pays this much more: 0.01 = +1% per level, so level 100 pays about twice level 1.
+  bonus-per-level: 0.01
+
+jobs:
+  miner:
+    name: {en: Miner, ja: 採掘}
+    icon: iron_pickaxe
+    points-per-hour: 1500
+    break:
+      stone: 1
+      deepslate: 1.2
+      andesite: 1
+      diorite: 1
+      granite: 1
+      tuff: 1
+      calcite: 1
+      blackstone: 1
+      basalt: 0.8
+      netherrack: 0.3
+      end_stone: 1
+      obsidian: 5
+      coal_ore: 4
+      deepslate_coal_ore: 5
+      copper_ore: 4
+      deepslate_copper_ore: 5
+      iron_ore: 6
+      deepslate_iron_ore: 7
+      gold_ore: 10
+      deepslate_gold_ore: 11
+      nether_gold_ore: 3
+      redstone_ore: 6
+      deepslate_redstone_ore: 7
+      lapis_ore: 10
+      deepslate_lapis_ore: 11
+      diamond_ore: 40
+      deepslate_diamond_ore: 45
+      emerald_ore: 50
+      deepslate_emerald_ore: 55
+      nether_quartz_ore: 4
+      ancient_debris: {points: 80, xp: 120}
+      amethyst_cluster: 4
+
+  woodcutter:
+    name: {en: Woodcutter, ja: 木こり}
+    icon: iron_axe
+    points-per-hour: 900
+    break:
+      "*_log": 3
+      crimson_stem: 3
+      warped_stem: 3
+      mangrove_roots: 1
+      bamboo: 0.2
+      mushroom_stem: 1
+      red_mushroom_block: 0.5
+      brown_mushroom_block: 0.5
+
+  digger:
+    name: {en: Digger, ja: 整地}
+    icon: iron_shovel
+    points-per-hour: 1500
+    break:
+      dirt: 0.6
+      grass_block: 0.6
+      coarse_dirt: 0.6
+      rooted_dirt: 0.6
+      podzol: 0.6
+      mycelium: 0.6
+      mud: 0.6
+      sand: 0.6
+      red_sand: 0.6
+      gravel: 0.7
+      clay: 1.5
+      snow_block: 0.4
+      soul_sand: 0.8
+      soul_soil: 0.8
+
+  farmer:
+    name: {en: Farmer, ja: 農家}
+    icon: iron_hoe
+    points-per-hour: 1200
+    harvest:
+      wheat: 2
+      carrots: 2
+      potatoes: 2
+      beetroots: 2
+      nether_wart: 2
+      cocoa: 2
+      torchflower_crop: 4
+      pitcher_crop: 4
+    break:
+      melon: 1.5
+      pumpkin: 1.5
+      sugar_cane: 0.5
+      cactus: 0.5
+    breed:
+      cow: 5
+      sheep: 5
+      pig: 5
+      chicken: 4
+      rabbit: 4
+      goat: 5
+      "*": 3
+    shear:
+      sheep: 2
+
+  hunter:
+    name: {en: Hunter, ja: 狩人}
+    icon: iron_sword
+    points-per-hour: 600
+    kill:
+      zombie: 5
+      husk: 5
+      drowned: 6
+      skeleton: 6
+      stray: 6
+      creeper: 7
+      spider: 5
+      cave_spider: 5
+      enderman: 10
+      witch: 12
+      slime: 2
+      magma_cube: 2
+      blaze: 10
+      ghast: 15
+      wither_skeleton: 15
+      piglin_brute: 15
+      phantom: 8
+      guardian: 10
+      elder_guardian: {points: 200, xp: 300}
+      warden: {points: 400, xp: 600}
+      wither: {points: 500, xp: 800}
+      ender_dragon: {points: 800, xp: 1200}
+      cow: 1
+      pig: 1
+      sheep: 1
+      chicken: 1
+      "*": 3
+
+  fisher:
+    name: {en: Fisher, ja: 釣り}
+    icon: fishing_rod
+    points-per-hour: 600
+    fish:
+      cod: 10
+      salmon: 12
+      tropical_fish: 20
+      pufferfish: 15
+      "*": 15
+
+  builder:
+    name: {en: Builder, ja: 建築}
+    icon: bricks
+    points-per-hour: 1200
+    place:
+      "*": 0.5
+
+  smith:
+    name: {en: Smith, ja: 鍛冶}
+    icon: anvil
+    points-per-hour: 300
+    craft:
+      "iron_*": 4
+      "golden_*": 4
+      "diamond_*": 15
+      "*_pickaxe": 2
+      "*_axe": 2
+      "*_shovel": 1
+      "*_sword": 2
+      "*_helmet": 3
+      "*_chestplate": 5
+      "*_leggings": 4
+      "*_boots": 3
+      shield: 3
+      bow: 3
+      crossbow: 4
+      anvil: 10
+
+  cook:
+    name: {en: Cook, ja: 料理}
+    icon: smoker
+    points-per-hour: 600
+    smelt:
+      "cooked_*": 2
+      baked_potato: 1.5
+      dried_kelp: 0.3
+    craft:
+      bread: 1
+      cake: 5
+      pumpkin_pie: 3
+      cookie: 0.3
+      golden_carrot: 3
+      rabbit_stew: 4
+      mushroom_stew: 2
+      beetroot_soup: 2
+      suspicious_stew: 2
+
+  brewer:
+    name: {en: Brewer, ja: 醸造}
+    icon: brewing_stand
+    points-per-hour: 300
+    brew:
+      "*": 3
+
+  enchanter:
+    name: {en: Enchanter, ja: エンチャント}
+    icon: enchanting_table
+    points-per-hour: 300
+    enchant:
+      "*": 3
+
+  explorer:
+    name: {en: Explorer, ja: 探検}
+    icon: compass
+    points-per-hour: 300
+    explore:
+      chunk: 1
+
+  merchant:
+    name: {en: Merchant, ja: 商人}
+    icon: emerald
+    points-per-hour: 300
+    trade:
+      "*": 2

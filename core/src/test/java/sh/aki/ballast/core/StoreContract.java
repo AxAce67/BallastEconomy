@@ -47,11 +47,41 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
         db.close();
+    }
+
+    @Test
+    void jobPayoutsPayAndSaveProgressTogether() throws Exception {
+        sh.aki.ballast.core.jobs.JobStore jobs = new sh.aki.ballast.core.jobs.JobStore(store,
+                java.time.ZoneOffset.UTC);
+        jobs.migrate();
+        jobs.migrate();
+        store.open(alice, "Alice", START);
+        jobs.save(alice, new sh.aki.ballast.core.jobs.Membership("miner", 1, 0, true));
+
+        jobs.pay(List.of(new sh.aki.ballast.core.jobs.Payout(alice, "miner", Money.of(25), 50, 3, 2, 40)));
+        jobs.pay(List.of(new sh.aki.ballast.core.jobs.Payout(alice, "miner", Money.ZERO, 1, 1, 2, 41)));
+
+        assertEquals(Money.of(1025), store.account(alice).orElseThrow().balance());
+        LedgerEntry e = store.history(alice, 1).getFirst();
+        assertEquals(Reason.JOB, e.reason());
+        assertEquals("miner", e.note());
+        sh.aki.ballast.core.jobs.Membership m = jobs.load(alice).get("miner");
+        assertEquals(2, m.level());
+        assertEquals(41, m.xp(), 1e-9);
+        sh.aki.ballast.core.jobs.JobStats s = jobs.stats(7).getFirst();
+        assertEquals(25, s.money());
+        assertEquals(51, s.points(), 1e-9);
+        assertEquals(4, s.minutes());
+
+        m.active(false);
+        jobs.save(alice, m);
+        assertTrue(!jobs.load(alice).get("miner").active());
+        assertEquals(alice, jobs.top("miner", 5).getFirst().getKey());
     }
 
     @Test

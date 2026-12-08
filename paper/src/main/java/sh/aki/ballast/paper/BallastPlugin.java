@@ -9,6 +9,7 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.ballast.core.Database;
 import sh.aki.ballast.core.EconomyStore;
+import sh.aki.ballast.core.jobs.JobStore;
 
 /** The plugin on each game server. */
 public final class BallastPlugin extends JavaPlugin {
@@ -16,7 +17,11 @@ public final class BallastPlugin extends JavaPlugin {
     /** How often to look for money that moved on other servers. */
     private static final long WATCH_MILLIS = 2_000;
 
+    /** How often job earnings are paid. */
+    private static final long PAY_TICKS = 200;
+
     private HikariDataSource database;
+    private volatile JobService jobs;
     private volatile Accounts accounts;
     private volatile Messages messages;
 
@@ -33,19 +38,43 @@ public final class BallastPlugin extends JavaPlugin {
             store.migrate();
             accounts = new Accounts(store, settings.currency(), getLogger());
             accounts.every(WATCH_MILLIS, new LedgerWatcher(accounts, this::messages, settings.serverName()));
+            if (settings.jobs()) {
+                if (!new java.io.File(getDataFolder(), "jobs.yml").exists()) {
+                    saveResource("jobs.yml", false);
+                }
+                JobStore jobStore = new JobStore(store, java.time.ZoneId.systemDefault());
+                jobStore.migrate();
+                jobs = new JobService(this, jobStore, JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")),
+                        settings.maxJobs(), settings.hourlyIncome());
+            }
         } catch (Exception e) {
             getLogger().log(Level.SEVERE, "Could not start: check storage in config.yml", e);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-        getServer().getPluginManager().registerEvents(new JoinListener(accounts, getLogger()), this);
+        getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, getLogger()), this);
+        getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
         // After /reload or a late load, players already here need their accounts too.
         for (Player p : Bukkit.getOnlinePlayers()) {
-            accounts.async(() -> accounts.join(p.getUniqueId(), p.getName()), () -> { });
+            accounts.async(() -> {
+                accounts.join(p.getUniqueId(), p.getName());
+                if (jobs != null) {
+                    jobs.load(p.getUniqueId());
+                }
+            }, () -> { });
         }
-        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
-                event -> new EconomyCommands(this).register(event.registrar()));
+        if (jobs != null) {
+            getServer().getPluginManager().registerEvents(new JobListener(this, jobs), this);
+            Bukkit.getScheduler().runTaskTimer(this, jobs::flush, PAY_TICKS, PAY_TICKS);
+            Bukkit.getScheduler().runTaskTimer(this, () -> jobs.feedback().tick(), 20, 20);
+        }
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+            new EconomyCommands(this).register(event.registrar());
+            if (jobs != null) {
+                new JobCommands(this).register(event.registrar());
+            }
+        });
         if (getServer().getPluginManager().getPlugin("Vault") != null
                 || getServer().getPluginManager().getPlugin("VaultUnlocked") != null) {
             getServer().getServicesManager().register(net.milkbowl.vault.economy.Economy.class,
@@ -58,6 +87,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (jobs != null) {
+            jobs.flushNow();
+        }
         if (accounts != null) {
             accounts.close();
         }
@@ -73,6 +105,10 @@ public final class BallastPlugin extends JavaPlugin {
             PluginSettings settings = PluginSettings.load(getConfig(), getDataFolder().toPath());
             messages = Messages.load(this, settings.language());
             accounts.currency(settings.currency());
+            if (jobs != null) {
+                jobs.configure(JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")), settings.maxJobs(),
+                        settings.hourlyIncome());
+            }
             return true;
         } catch (Exception e) {
             getLogger().log(Level.SEVERE, "Could not reload config.yml", e);
@@ -82,6 +118,11 @@ public final class BallastPlugin extends JavaPlugin {
 
     Accounts accounts() {
         return accounts;
+    }
+
+    /** Null when jobs are off. */
+    JobService jobs() {
+        return jobs;
     }
 
     Messages messages() {

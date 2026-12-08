@@ -13,7 +13,7 @@ public enum Dialect {
     }
 
     /** An insert that does nothing when the primary key is already there. */
-    String insertIfAbsent(String table, String columns, String values) {
+    public String insertIfAbsent(String table, String columns, String values) {
         return switch (this) {
             case SQLITE -> "INSERT OR IGNORE INTO " + table + " (" + columns + ") VALUES (" + values + ")";
             case MYSQL -> "INSERT IGNORE INTO " + table + " (" + columns + ") VALUES (" + values + ")";

@@ -13,10 +13,13 @@ import org.bukkit.event.player.PlayerQuitEvent;
 final class JoinListener implements Listener {
 
     private final Accounts accounts;
+    private final JobService jobs;
     private final Logger log;
 
-    JoinListener(Accounts accounts, Logger log) {
+    /** @param jobs null when jobs are off */
+    JoinListener(Accounts accounts, JobService jobs, Logger log) {
         this.accounts = accounts;
+        this.jobs = jobs;
         this.log = log;
     }
 
@@ -27,6 +30,9 @@ final class JoinListener implements Listener {
         }
         try {
             accounts.join(event.getUniqueId(), event.getName());
+            if (jobs != null) {
+                jobs.load(event.getUniqueId());
+            }
         } catch (SQLException e) {
             log.log(Level.SEVERE, "Could not open the account of " + event.getName(), e);
         }
@@ -34,6 +40,9 @@ final class JoinListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     void onQuit(PlayerQuitEvent event) {
+        if (jobs != null) {
+            jobs.unload(event.getPlayer().getUniqueId());
+        }
         accounts.quit(event.getPlayer().getUniqueId());
     }
 }

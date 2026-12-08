@@ -36,3 +36,13 @@ currency:
   format: "{symbol}{amount}"
   # What a player has the first time they join.
   starting-balance: 1000
+
+# Targets. Rewards and prices are worked out from these, so you rarely need to set them one by one.
+balance:
+  # About how much a player earns in an hour of steady work in a job, at level 1.
+  hourly-income: 1000
+
+jobs:
+  enabled: true
+  # How many jobs a player can be in at once.
+  max-jobs: 3

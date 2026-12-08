@@ -6,6 +6,8 @@ public enum Reason {
     STARTING,
     /** One player paying another. */
     PAY,
+    /** Pay for work in a job; the note is the job id. */
+    JOB,
     /** An admin giving, taking or setting money. */
     ADMIN,
     /** Another plugin, through Vault. */

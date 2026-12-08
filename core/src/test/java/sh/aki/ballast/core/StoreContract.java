@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "tuning", "tuning_log", "tuning_versions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -348,6 +348,76 @@ abstract class StoreContract {
         return new sh.aki.ballast.core.land.Claim(0, owner, null, "home", "s",
                 sh.aki.ballast.core.land.Box.of("w", x1, z1, x2, z2), sh.aki.ballast.core.land.Claim.defaultFlags(),
                 java.util.Set.of(), java.util.Map.of(), 5_000, 0);
+    }
+
+    @Test
+    void landIsSoldAndPlotsAreRented() throws Exception {
+        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        lands.migrate();
+        var trade = new sh.aki.ballast.core.land.LandTrade(store, lands);
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        store.open(carolId(), "Carol", START);
+        var home = lands.create(land(alice, 0, 0, 9, 9), 0, 3).claim();
+        lands.setRole(home.id(), carolId(), sh.aki.ballast.core.land.Role.MEMBER);
+
+        // A plot is rented for days at a time, the rent going to the land's owner.
+        var plot = trade.createPlot(sh.aki.ballast.core.land.Plot.of(home.id(), "Room 1", "w", 1, 64, 1, 3, 70, 3,
+                Money.of(50)));
+        assertEquals(Status.INVALID, trade.rent(plot, alice, 1, 1000));
+        long day = 86_400_000L;
+        assertEquals(Status.OK, trade.rent(plot, bob, 2, 1000));
+        assertEquals(Money.of(900), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(1100), store.account(alice).orElseThrow().balance());
+        var rented = trade.plot(plot.id());
+        assertEquals(bob, rented.tenant());
+        assertEquals("Bob", rented.tenantName());
+        assertEquals(1000 + 2 * day, rented.paidUntil());
+        // Someone else can't take it; the tenant can add days; a changed rent isn't paid unseen.
+        assertEquals(Status.NO_ACCOUNT, trade.rent(rented, carolId(), 1, 2000));
+        assertEquals(Status.OK, trade.rent(rented, bob, 1, 2000));
+        assertEquals(1000 + 3 * day, trade.plot(plot.id()).paidUntil());
+        var dearer = new sh.aki.ballast.core.land.Plot(plot.id(), plot.claimId(), plot.name(), plot.world(), 1, 64, 1,
+                3, 70, 3, Money.of(5), null, null, 0);
+        assertEquals(Status.NO_ACCOUNT, trade.rent(dearer, bob, 1, 2000));
+        assertEquals(Status.NOT_ENOUGH, trade.rent(trade.plot(plot.id()), bob, 1000, 3000));
+        assertEquals(1, trade.rentedBy(bob).size());
+
+        // When it runs out it is free again, once.
+        assertEquals(0, trade.expire("s", 1000 + 3 * day - 1).size());
+        assertEquals(1, trade.expire("s", 1000 + 10 * day).size());
+        assertEquals(0, trade.expire("s", 1000 + 10 * day).size());
+        assertEquals(null, trade.plot(plot.id()).tenant());
+        assertEquals(Status.OK, trade.rent(trade.plot(plot.id()), carolId(), 1, 1000 + 10 * day));
+
+        // Selling: only at the price on offer, never your own, and roles go with the old owner.
+        trade.offer(home.id(), Money.of(300));
+        assertEquals(1, trade.forSale(10).size());
+        assertEquals(Money.of(300), trade.price(home.id()));
+        assertEquals(Status.INVALID, trade.buy(home, alice, Money.of(300), 0.1, 5));
+        assertEquals(Status.NO_ACCOUNT, trade.buy(home, bob, Money.of(200), 0.1, 5));
+        assertEquals(Status.TOO_MUCH, trade.buy(home, bob, Money.of(300), 0.1, 0));
+        long aliceBefore = store.account(alice).orElseThrow().balance().amount();
+        long bobBefore = store.account(bob).orElseThrow().balance().amount();
+        assertEquals(Status.OK, trade.buy(home, bob, Money.of(300), 0.1, 5));
+        assertEquals(aliceBefore + 270, store.account(alice).orElseThrow().balance().amount());
+        assertEquals(bobBefore - 300, store.account(bob).orElseThrow().balance().amount());
+        var bought = lands.get(home.id());
+        assertEquals(bob, bought.owner());
+        assertEquals(sh.aki.ballast.core.land.Role.VISITOR, bought.role(carolId()));
+        assertEquals(0, trade.forSale(10).size());
+        assertEquals(Status.NO_ACCOUNT, trade.buy(home, carolId(), Money.of(300), 0.1, 5));
+        // The tenant stays; rent now goes to Bob.
+        assertEquals(carolId(), trade.plot(plot.id()).tenant());
+        long bobNow = store.account(bob).orElseThrow().balance().amount();
+        assertEquals(Status.OK, trade.rent(trade.plot(plot.id()), carolId(), 1, 1000 + 10 * day));
+        assertEquals(bobNow + 50, store.account(bob).orElseThrow().balance().amount());
+
+        // Giving land up takes its plots and offer with it.
+        trade.offer(home.id(), Money.of(1));
+        assertTrue(lands.delete(bought, 0));
+        assertEquals(null, trade.plot(plot.id()));
+        assertEquals(0, trade.forSale(10).size());
     }
 
     @Test

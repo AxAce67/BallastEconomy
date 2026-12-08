@@ -69,6 +69,22 @@ public final class LandStore {
                                 + "player CHAR(36) NOT NULL, "
                                 + "role VARCHAR(16) NOT NULL, "
                                 + "PRIMARY KEY (claim_id, player)");
+                store.dialect().createTable(s, store.table("land_sales"),
+                        "claim_id BIGINT PRIMARY KEY, "
+                                + "price BIGINT NOT NULL, "
+                                + "since BIGINT NOT NULL");
+                store.dialect().createTable(s, store.table("plots"),
+                        "id " + store.dialect().autoId() + ", "
+                                + "claim_id BIGINT NOT NULL, "
+                                + "name VARCHAR(64) NOT NULL, "
+                                + "world VARCHAR(64) NOT NULL, "
+                                + "min_x INT NOT NULL, min_y INT NOT NULL, min_z INT NOT NULL, "
+                                + "max_x INT NOT NULL, max_y INT NOT NULL, max_z INT NOT NULL, "
+                                + "rent BIGINT NOT NULL, "
+                                + "tenant CHAR(36), "
+                                + "paid_until BIGINT NOT NULL",
+                        p + "plots_claim (claim_id)",
+                        p + "plots_tenant (tenant)");
             }
             try (PreparedStatement ps = tx.connection().prepareStatement(
                     store.dialect().insertIfAbsent(meta, "k, v", "?, ?"))) {
@@ -89,9 +105,14 @@ public final class LandStore {
 
     public Claim get(long id) throws SQLException {
         try (Connection c = store.connection()) {
-            List<Claim> found = select(c, " WHERE c.id = ?", ps -> ps.setLong(1, id));
-            return found.isEmpty() ? null : found.getFirst();
+            return get(c, id);
         }
+    }
+
+    /** Inside a transaction already holding {@code c}. */
+    Claim get(Connection c, long id) throws SQLException {
+        List<Claim> found = select(c, " WHERE c.id = ?", ps -> ps.setLong(1, id));
+        return found.isEmpty() ? null : found.getFirst();
     }
 
     /** How many pieces of land a player owns, on every server. */
@@ -202,10 +223,12 @@ public final class LandStore {
                     return false;
                 }
             }
-            try (PreparedStatement ps = tx.connection().prepareStatement(
-                    "DELETE FROM " + people + " WHERE claim_id = ?")) {
-                ps.setLong(1, claim.id());
-                ps.executeUpdate();
+            for (String t : new String[] {people, store.table("land_sales"), store.table("plots")}) {
+                try (PreparedStatement ps = tx.connection().prepareStatement(
+                        "DELETE FROM " + t + " WHERE claim_id = ?")) {
+                    ps.setLong(1, claim.id());
+                    ps.executeUpdate();
+                }
             }
             if (refund > 0 && claim.owner() != null) {
                 Status s = tx.deposit(claim.owner(), Money.of(refund), Reason.LAND, "sell:" + claim.name());

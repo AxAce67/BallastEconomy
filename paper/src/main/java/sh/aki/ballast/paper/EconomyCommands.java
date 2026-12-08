@@ -68,6 +68,18 @@ final class EconomyCommands {
                 .then(admin("take", 1, (s, n, a) -> change(s, n, a, Change.TAKE)))
                 .then(admin("set", 0, (s, n, a) -> change(s, n, a, Change.SET)))
                 .then(Commands.literal("history").then(player().executes(c -> run(c, s -> history(s, name(c))))))
+                .then(Commands.literal("import")
+                        .executes(c -> run(c, s -> importFrom(s, "", false)))
+                        .then(Commands.argument("plugin", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((c, b) -> {
+                                    if (vault()) {
+                                        new VaultImport(plugin).sources().forEach(b::suggest);
+                                    }
+                                    return b.buildFuture();
+                                })
+                                .executes(c -> run(c, s -> importFrom(s, c.getArgument("plugin", String.class), false)))
+                                .then(Commands.literal("confirm").executes(c -> run(c, s -> importFrom(s,
+                                        c.getArgument("plugin", String.class), true))))))
                 .build(), "Ballast Economy administration", List.of());
     }
 
@@ -185,6 +197,20 @@ final class EconomyCommands {
                 default -> messages().send(sender, "error");
             }
         }, () -> messages().send(sender, "error"));
+    }
+
+    private boolean vault() {
+        return plugin.getServer().getPluginManager().getPlugin("Vault") != null
+                || plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") != null;
+    }
+
+    /** Copies balances from another economy plugin through Vault. */
+    private void importFrom(CommandSender sender, String source, boolean confirmed) {
+        if (!vault()) {
+            messages().send(sender, "import.no-vault");
+            return;
+        }
+        new VaultImport(plugin).run(sender, source, confirmed);
     }
 
     private void history(CommandSender sender, String name) {

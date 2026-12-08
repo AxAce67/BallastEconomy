@@ -117,6 +117,8 @@ land:
   sale-fee: 0.05
   # Renting out plots (/land plot): the most days a tenant may pay ahead.
   max-rent-days: 30
+  # Draw land on BlueMap, when BlueMap is installed.
+  bluemap: true
 
 # Keeping the economy on target. Pay and prices start where the targets above put them, and stay there:
 # what players really earn is measured, and admins are told when something is far off. /ballast tune shows it.

@@ -33,6 +33,8 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Land land;
     private volatile Tuning tuning;
     private volatile Boosts boosts;
+    /** Typed as Object so this class loads without BlueMap. */
+    private Object landMap;
     private volatile Quests quests;
     private volatile Auctions auctions;
     private volatile Orders orders;
@@ -184,6 +186,12 @@ public final class BallastPlugin extends JavaPlugin {
         if (land != null) {
             getServer().getPluginManager().registerEvents(new LandListener(this, land), this);
             getServer().getScheduler().runTaskTimer(this, land::draw, 20, 10);
+            if (getServer().getPluginManager().getPlugin("BlueMap") != null && getConfig().getBoolean("land.bluemap", true)) {
+                LandMap map = new LandMap(this, land);
+                map.start();
+                landMap = map;
+                getLogger().info("Showing land on BlueMap.");
+            }
         }
         trades = new Trades(this);
         getServer().getPluginManager().registerEvents(trades, this);
@@ -229,6 +237,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (landMap instanceof LandMap map) {
+            map.stop();
+        }
         if (trades != null) {
             trades.cancelAll();
         }

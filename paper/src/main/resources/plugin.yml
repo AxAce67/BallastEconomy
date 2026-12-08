@@ -6,7 +6,7 @@ description: Economy, jobs, trading and land that keep themselves balanced.
 authors: [AxAce67]
 website: https://github.com/AxAce67/BallastEconomy
 # Optional: other plugins use our money through Vault.
-softdepend: [Vault, VaultUnlocked]
+softdepend: [Vault, VaultUnlocked, BlueMap]
 # Downloaded by Paper on first start. The SQLite and MySQL drivers come with Paper.
 libraries:
   - com.zaxxer:HikariCP:7.1.0

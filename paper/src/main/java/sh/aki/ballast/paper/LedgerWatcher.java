@@ -71,7 +71,10 @@ final class LedgerWatcher implements Runnable {
             if (e.reason() == Reason.MARKET && e.payee() != null) {
                 Player seller = Bukkit.getPlayer(e.payee());
                 if (seller != null) {
-                    messages.get().send(seller, "market.sold", Placeholder.unparsed("item", String.valueOf(e.note())),
+                    String note = String.valueOf(e.note());
+                    boolean shop = note.startsWith("shop:");
+                    messages.get().send(seller, shop ? "shop.sold" : "market.sold",
+                            Placeholder.unparsed("item", shop ? note.substring(5) : note),
                             Placeholder.unparsed("amount", accounts.format(e.amount())));
                 }
             }

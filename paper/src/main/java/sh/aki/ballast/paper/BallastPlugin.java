@@ -11,6 +11,7 @@ import sh.aki.ballast.core.Database;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.jobs.JobStore;
 import sh.aki.ballast.core.market.MarketStore;
+import sh.aki.ballast.core.shop.ShopStore;
 
 /** The plugin on each game server. */
 public final class BallastPlugin extends JavaPlugin {
@@ -24,6 +25,7 @@ public final class BallastPlugin extends JavaPlugin {
     private HikariDataSource database;
     private volatile JobService jobs;
     private volatile Market market;
+    private volatile Shops shops;
     private Dialogs dialogs;
     private String serverName;
     private volatile Accounts accounts;
@@ -55,6 +57,11 @@ public final class BallastPlugin extends JavaPlugin {
                     }
                 });
             }
+            if (settings.shopsEnabled()) {
+                ShopStore shopStore = new ShopStore(store);
+                shopStore.migrate();
+                shops = new Shops(this, shopStore, settings.shops());
+            }
             accounts.every(WATCH_MILLIS, new LedgerWatcher(accounts, this::messages, settings.serverName()));
             if (settings.jobs()) {
                 if (!new java.io.File(getDataFolder(), "jobs.yml").exists()) {
@@ -82,6 +89,9 @@ public final class BallastPlugin extends JavaPlugin {
                 }
             }, () -> { });
         }
+        if (shops != null) {
+            getServer().getPluginManager().registerEvents(new ShopListener(this, shops), this);
+        }
         if (jobs != null) {
             getServer().getPluginManager().registerEvents(new JobListener(this, jobs), this);
             Bukkit.getScheduler().runTaskTimer(this, jobs::flush, PAY_TICKS, PAY_TICKS);
@@ -94,6 +104,9 @@ public final class BallastPlugin extends JavaPlugin {
             }
             if (market != null) {
                 new MarketCommands(this).register(event.registrar());
+            }
+            if (shops != null) {
+                new ShopCommands(this).register(event.registrar());
             }
         });
         if (getServer().getPluginManager().getPlugin("Vault") != null
@@ -129,6 +142,9 @@ public final class BallastPlugin extends JavaPlugin {
             if (market != null) {
                 market.settings(settings.market());
             }
+            if (shops != null) {
+                shops.settings(settings.shops());
+            }
             if (jobs != null) {
                 jobs.configure(JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")), settings.maxJobs(),
                         settings.hourlyIncome());
@@ -152,6 +168,11 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when the market is off. */
     Market market() {
         return market;
+    }
+
+    /** Null when shops are off. */
+    Shops shops() {
+        return shops;
     }
 
     Dialogs dialogs() {

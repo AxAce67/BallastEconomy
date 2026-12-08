@@ -31,6 +31,9 @@ permissions:
   ballast.market:
     description: Use the market and the mailbox.
     default: true
+  ballast.shop:
+    description: Open chest shops and find them.
+    default: true
   ballast.admin:
     description: Give, take and set money, and see anyone's history.
     default: op

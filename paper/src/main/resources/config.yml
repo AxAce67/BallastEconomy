@@ -58,3 +58,13 @@ market:
   days: 7
   # Open listings per player.
   max-listings: 10
+
+# Chest shops (/shop): a chest that sells to players, or buys from them.
+shops:
+  enabled: true
+  # Kept from each sale (0.0 = none).
+  sales-fee: 0.0
+  # Shops per player.
+  max-shops: 20
+  # Let players go to a shop from /shop list and /shop find (shops on this server only).
+  teleport: true

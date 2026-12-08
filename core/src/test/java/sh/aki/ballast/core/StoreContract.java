@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -175,6 +175,36 @@ abstract class StoreContract {
         }
         assertEquals(6 * 1000 - 100, total);
         assertEquals(Money.of(1100), store.account(alice).orElseThrow().balance());
+    }
+
+    @Test
+    void shopsPayTheRightWayRound() throws Exception {
+        sh.aki.ballast.core.shop.ShopStore shops = new sh.aki.ballast.core.shop.ShopStore(store);
+        shops.migrate();
+        shops.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        long sell = shops.create(alice, "s", "world", 1, 64, 2, "D", "diamond", "Diamond", 4, Money.of(100), true);
+        long buy = shops.create(alice, "s", "world", 5, 64, 2, "C", "cobblestone", "Cobblestone", 64, Money.of(30),
+                false);
+        var selling = shops.get(sell);
+        assertEquals("Alice", selling.ownerName());
+        assertEquals(List.of(sell), shops.find("diamond", true, 10).stream().map(sh.aki.ballast.core.shop.Shop::id)
+                .toList());
+
+        // Bob buys twice from the shop: 200, 10 kept as the 5% fee.
+        assertEquals(Status.OK, shops.pay(selling, bob, 2, 0.05));
+        assertEquals(Money.of(800), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(1190), store.account(alice).orElseThrow().balance());
+        // Bob sells cobblestone to Alice's buying shop: Alice pays.
+        assertEquals(Status.OK, shops.pay(shops.get(buy), bob, 1, 0));
+        assertEquals(Money.of(830), store.account(bob).orElseThrow().balance());
+        assertEquals(Status.NOT_ENOUGH, shops.pay(selling, bob, 9, 0));
+        assertEquals(Money.of(830), store.account(bob).orElseThrow().balance());
+
+        shops.delete(sell);
+        assertEquals(null, shops.get(sell));
+        assertEquals(1, shops.owned(alice).size());
     }
 
     @Test

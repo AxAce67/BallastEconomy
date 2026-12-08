@@ -14,6 +14,7 @@ import sh.aki.ballast.core.market.AuctionStore;
 import sh.aki.ballast.core.market.MarketStore;
 import sh.aki.ballast.core.market.OrderStore;
 import sh.aki.ballast.core.land.LandStore;
+import sh.aki.ballast.core.tuning.TuningStore;
 import sh.aki.ballast.core.shop.ShopStore;
 
 /** The plugin on each game server. */
@@ -30,6 +31,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Market market;
     private volatile Shops shops;
     private volatile Land land;
+    private volatile Tuning tuning;
     private volatile Auctions auctions;
     private volatile Orders orders;
     private Trades trades;
@@ -105,6 +107,26 @@ public final class BallastPlugin extends JavaPlugin {
                 ShopStore shopStore = new ShopStore(store);
                 shopStore.migrate();
                 shops = new Shops(this, shopStore, settings.shops());
+            }
+            if (settings.tuningEnabled()) {
+                TuningStore tuningStore = new TuningStore(store);
+                tuningStore.migrate();
+                tuning = new Tuning(this, tuningStore, settings.tuning());
+                tuning.reload();
+                accounts.every(60_000, () -> {
+                    try {
+                        tuning.reload();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException("Could not read tuning values", e);
+                    }
+                });
+                accounts.every(600_000, () -> {
+                    try {
+                        tuning.daily();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException("Could not run the daily tuning", e);
+                    }
+                });
             }
             accounts.every(WATCH_MILLIS, new LedgerWatcher(accounts, this::messages, settings.serverName()));
             if (settings.jobs()) {
@@ -211,6 +233,9 @@ public final class BallastPlugin extends JavaPlugin {
             if (land != null) {
                 land.settings(settings.land());
             }
+            if (tuning != null) {
+                tuning.settings(settings.tuning());
+            }
             if (auctions != null) {
                 auctions.settings(settings.auctions());
             }
@@ -250,6 +275,11 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when buy orders are off. */
     Orders orders() {
         return orders;
+    }
+
+    /** Null when tuning is off. */
+    Tuning tuning() {
+        return tuning;
     }
 
     /** Null when land is off. */

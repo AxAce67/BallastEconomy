@@ -113,3 +113,25 @@ land:
   refund: 0.5
   # Days of unpaid tax before land is let go.
   grace-days: 7
+
+# Keeping the economy on target. Pay and prices start where the targets above put them, and stay there:
+# what players really earn is measured, and admins are told when something is far off. /ballast tune shows it.
+# "/ballast tune auto" lets the rules move them a little each day; "/ballast tune fix" stops and saves them.
+tuning:
+  enabled: true
+  # Measure over this many days, so a few odd days don't move anything.
+  window-days: 14
+  # Minutes of play a job needs in that time before it is judged.
+  min-minutes: 300
+  # At most this much change a day (0.05 = 5%).
+  max-daily-change: 0.05
+  # Within this of its target a value counts as settled; beyond warn-at admins are told.
+  settled: 0.02
+  warn-at: 0.15
+  # Limits for the multipliers.
+  jobs:
+    min: 0.25
+    max: 4
+  land:
+    min: 0.5
+    max: 3

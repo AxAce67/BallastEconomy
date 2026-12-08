@@ -154,7 +154,22 @@ final class Land {
     }
 
     long dailyTax(Claim c, int owned) {
-        return c.serverRun() ? 0 : settings.pricing().dailyTax(c.box().area(), owned);
+        return c.serverRun() ? 0 : tax(c.box().area(), owned);
+    }
+
+    /** What land of this area costs, with the tuning applied. */
+    long price(long area) {
+        return (long) Math.ceil(settings.pricing().price(area) * tuned() - 1e-9);
+    }
+
+    /** Daily tax, with the tuning applied. At least 1. */
+    long tax(long area, int owned) {
+        return Math.max(1, (long) Math.ceil(settings.pricing().dailyTax(area, owned) * tuned() - 1e-9));
+    }
+
+    private double tuned() {
+        Tuning t = plugin.tuning();
+        return t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.LAND);
     }
 
     // --- Picking corners -------------------------------------------------------------------------------------
@@ -208,7 +223,7 @@ final class Land {
                 m.send(p, "land.pick.ready", Placeholder.unparsed("width", Integer.toString(box.width())),
                         Placeholder.unparsed("length", Integer.toString(box.length())),
                         Placeholder.unparsed("price", plugin.accounts().format(Money.of(
-                                settings.pricing().price(box.area())))));
+                                price(box.area())))));
             }
         }
     }
@@ -272,7 +287,7 @@ final class Land {
         if (!serverRun && !check(p, box, null) || serverRun && !check(p, box, draft)) {
             return;
         }
-        long price = serverRun ? 0 : settings.pricing().price(box.area());
+        long price = serverRun ? 0 : price(box.area());
         UUID id = p.getUniqueId();
         plugin.accounts().async(() -> {
             int owned = serverRun ? 0 : store.count(id);
@@ -280,7 +295,7 @@ final class Land {
                 m.send(p, "land.too-many", Placeholder.unparsed("max", Integer.toString(settings.maxClaims())));
                 return;
             }
-            long tax = serverRun ? 0 : settings.pricing().dailyTax(box.area(), owned + 1);
+            long tax = serverRun ? 0 : tax(box.area(), owned + 1);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 List<Component> lines = new ArrayList<>();
                 lines.add(m.get(p, "land.buy.size", Placeholder.unparsed("width", Integer.toString(box.width())),
@@ -323,8 +338,7 @@ final class Land {
         if (!to.world().equals(c.box().world()) || !check(p, to, c)) {
             return;
         }
-        LandPricing pricing = settings.pricing();
-        long diff = c.serverRun() ? 0 : pricing.price(to.area()) - pricing.price(c.box().area());
+                long diff = c.serverRun() ? 0 : price(to.area()) - price(c.box().area());
         long charge = Math.max(0, diff);
         long refund = diff < 0 ? (long) Math.floor(-diff * settings.refund()) : 0;
         List<Component> lines = List.of(
@@ -356,7 +370,7 @@ final class Land {
 
     void abandon(Player p, Claim c) {
         Messages m = plugin.messages();
-        long refund = c.serverRun() ? 0 : (long) Math.floor(settings.pricing().price(c.box().area())
+        long refund = c.serverRun() ? 0 : (long) Math.floor(price(c.box().area())
                 * settings.refund());
         plugin.dialogs().confirm(p, m.get(p, "land.abandon.title"), null, List.of(
                 m.get(p, "land.abandon.back", Placeholder.unparsed("price", plugin.accounts().format(Money.of(refund)))),

@@ -80,8 +80,9 @@ public final class Tuner {
             if (!r.enough() || k.mode() == Mode.MANUAL) {
                 continue;
             }
-            String why = String.format(Locale.ROOT, "measured %.0f an hour against %.0f over %d minutes of play",
-                    r.measured(), r.target(), r.minutes());
+            // Stored as figures, so each player can read it in their own language.
+            String why = String.format(Locale.ROOT, "measured=%.1f;target=%.1f;minutes=%d", r.measured(), r.target(),
+                    r.minutes());
             if (k.mode() == Mode.AUTO) {
                 if (!rules.isSettled(k.value(), r.desired())) {
                     allSettled = false;

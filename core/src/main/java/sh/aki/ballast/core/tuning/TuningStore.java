@@ -243,11 +243,11 @@ public final class TuningStore {
             if (k != null && k.mode() == Mode.MANUAL) {
                 continue;
             }
-            set(e.getKey(), e.getValue(), Mode.FIXED, "ROLLBACK", "back to version " + id);
+            set(e.getKey(), e.getValue(), Mode.FIXED, "ROLLBACK", "rollback=" + id);
         }
         for (Knob k : now.values()) {
             if (!v.values().containsKey(k.key()) && k.mode() != Mode.MANUAL) {
-                set(k.key(), 1.0, Mode.FIXED, "ROLLBACK", "back to version " + id);
+                set(k.key(), 1.0, Mode.FIXED, "ROLLBACK", "rollback=" + id);
             }
         }
         return true;

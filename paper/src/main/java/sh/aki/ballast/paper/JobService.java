@@ -80,7 +80,9 @@ final class JobService {
 
     /** Money per point in this job at this level. */
     double rate(Job job, int level) {
-        return hourly / job.pointsPerHour() * config.leveling().bonus(level);
+        Tuning t = plugin.tuning();
+        double tuned = t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.jobKey(job.id()));
+        return hourly / job.pointsPerHour() * config.leveling().bonus(level) * tuned;
     }
 
     /** Loads a joining player's jobs. Blocks; called while they connect. */

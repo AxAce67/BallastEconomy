@@ -17,7 +17,21 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
         String tablePrefix, long hourlyIncome, boolean jobs, int maxJobs, Market.Settings market,
         boolean marketEnabled, Auctions.Settings auctions, boolean auctionsEnabled,
         Orders.Settings orders, boolean ordersEnabled, Shops.Settings shops, boolean shopsEnabled,
-        Land.Settings land, boolean landEnabled) {
+        Land.Settings land, boolean landEnabled,
+        Tuning.Settings tuning, boolean tuningEnabled) {
+
+    private static Tuning.Settings tuningSettings(FileConfiguration c) {
+        double step = share(c.getDouble("tuning.max-daily-change", 0.05));
+        double settled = share(c.getDouble("tuning.settled", 0.02));
+        double warn = share(c.getDouble("tuning.warn-at", 0.15));
+        sh.aki.ballast.core.tuning.Rules jobs = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
+                Math.max(0.01, c.getDouble("tuning.jobs.min", 0.25)), Math.max(0.01, c.getDouble("tuning.jobs.max", 4)));
+        sh.aki.ballast.core.tuning.Rules land = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
+                Math.max(0.01, c.getDouble("tuning.land.min", 0.5)), Math.max(0.01, c.getDouble("tuning.land.max", 3)));
+        long minMinutes = Math.max(1, c.getLong("tuning.min-minutes", 300));
+        return new Tuning.Settings(Math.max(1, c.getInt("tuning.window-days", 14)), minMinutes,
+                new sh.aki.ballast.core.tuning.Tuner(jobs, land, minMinutes));
+    }
 
     private static Land.Settings landSettings(FileConfiguration c) {
         int size = Math.max(1, c.getInt("land.standard-size", 32));
@@ -82,7 +96,9 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
                         20)), c.getBoolean("shops.teleport", true)),
                 c.getBoolean("shops.enabled", true),
                 landSettings(c),
-                c.getBoolean("land.enabled", true));
+                c.getBoolean("land.enabled", true),
+                tuningSettings(c),
+                c.getBoolean("tuning.enabled", true));
     }
 
     private static double share(double v) {

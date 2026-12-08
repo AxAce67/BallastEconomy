@@ -12,6 +12,7 @@ Then, from this folder after `npm install`:
     node trade.mjs /path/to/cmds
     node orders.mjs /path/to/cmds
     node land.mjs /path/to/cmds
+    node land-edges.mjs /path/to/cmds
     node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
 
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite

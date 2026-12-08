@@ -1,0 +1,12 @@
+.DS_Store
+.gradle/
+build/
+out/
+.idea/
+*.iml
+run/
+node_modules/
+dist/
+craftmcp-relay.json
+*.tsbuildinfo
+*.hprof

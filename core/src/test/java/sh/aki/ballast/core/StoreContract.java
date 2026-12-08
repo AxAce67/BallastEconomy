@@ -1,0 +1,198 @@
+package sh.aki.ballast.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.zaxxer.hikari.HikariDataSource;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** The same tests against each database. */
+abstract class StoreContract {
+
+    private static final Money START = Money.of(1000);
+
+    private final AtomicLong clock = new AtomicLong(1_000);
+    private final String prefix = "t" + Long.toHexString(new Random().nextLong() & 0xffffffffL) + "_";
+    private HikariDataSource db;
+    private EconomyStore store;
+    private final UUID alice = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+    private final UUID bob = UUID.fromString("00000000-0000-0000-0000-00000000000b");
+
+    abstract DatabaseSettings settings() throws Exception;
+
+    @BeforeEach
+    void open() throws Exception {
+        DatabaseSettings settings = settings();
+        db = Database.open(settings);
+        store = new EconomyStore(db, settings.dialect(), prefix, "test", clock::incrementAndGet);
+        store.migrate();
+    }
+
+    @AfterEach
+    void drop() throws Exception {
+        if (db == null) {
+            return;
+        }
+        try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
+            for (String t : List.of("accounts", "ledger", "meta")) {
+                s.execute("DROP TABLE IF EXISTS " + prefix + t);
+            }
+        }
+        db.close();
+    }
+
+    @Test
+    void migratingAgainChangesNothing() throws Exception {
+        store.open(alice, "Alice", START);
+        store.migrate();
+        assertEquals(START, store.account(alice).orElseThrow().balance());
+    }
+
+    @Test
+    void aNewPlayerGetsTheStartingBalanceOnce() throws Exception {
+        assertEquals(START, store.open(alice, "Alice", START).balance());
+        store.withdraw(alice, Money.of(400), Reason.ADMIN, null);
+        assertEquals(Money.of(600), store.open(alice, "Alice", START).balance());
+
+        List<LedgerEntry> history = store.history(alice, 10);
+        assertEquals(2, history.size());
+        LedgerEntry first = history.get(1);
+        assertEquals(Reason.STARTING, first.reason());
+        assertNull(first.payer());
+        assertEquals(alice, first.payee());
+        assertEquals("test", first.server());
+    }
+
+    @Test
+    void findsPlayersByTheirLatestNameInAnyCase() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(alice, "Alicia", START);
+        assertEquals(alice, store.byName("aLiCiA").orElseThrow().id());
+        assertTrue(store.byName("Alice").isEmpty());
+    }
+
+    @Test
+    void paymentsMoveMoneyAndAreRecorded() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+
+        Result r = store.transfer(alice, bob, Money.of(300), Reason.PAY, "thanks");
+        assertEquals(Status.OK, r.status());
+        assertEquals(Money.of(700), r.balance());
+        assertEquals(Money.of(1300), store.account(bob).orElseThrow().balance());
+
+        LedgerEntry e = store.history(bob, 1).getFirst();
+        assertEquals(alice, e.payer());
+        assertEquals(bob, e.payee());
+        assertEquals(Money.of(300), e.amount());
+        assertEquals("thanks", e.note());
+    }
+
+    @Test
+    void aPaymentThatCannotHappenChangesNothing() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        long before = store.lastId();
+
+        assertEquals(Status.NOT_ENOUGH, store.transfer(alice, bob, Money.of(1001), Reason.PAY, null).status());
+        assertEquals(Status.NO_ACCOUNT, store.transfer(alice, UUID.randomUUID(), Money.of(1), Reason.PAY, null).status());
+        assertEquals(Status.NO_ACCOUNT, store.transfer(UUID.randomUUID(), alice, Money.of(1), Reason.PAY, null).status());
+        assertEquals(Status.INVALID, store.transfer(alice, alice, Money.of(1), Reason.PAY, null).status());
+        assertEquals(Status.INVALID, store.transfer(alice, bob, Money.ZERO, Reason.PAY, null).status());
+
+        assertEquals(START, store.account(alice).orElseThrow().balance());
+        assertEquals(START, store.account(bob).orElseThrow().balance());
+        assertEquals(before, store.lastId());
+    }
+
+    @Test
+    void balancesCannotOverflow() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        assertEquals(Status.TOO_MUCH,
+                store.deposit(alice, Money.of(Long.MAX_VALUE - 999), Reason.ADMIN, null).status());
+        store.deposit(bob, Money.of(Long.MAX_VALUE - 1000), Reason.ADMIN, null);
+        assertEquals(Status.TOO_MUCH, store.transfer(alice, bob, Money.of(1), Reason.PAY, null).status());
+        assertEquals(START, store.account(alice).orElseThrow().balance());
+    }
+
+    @Test
+    void settingABalanceRecordsTheDifference() throws Exception {
+        store.open(alice, "Alice", START);
+        store.set(alice, Money.of(1500), Reason.ADMIN, null);
+        store.set(alice, Money.of(200), Reason.ADMIN, null);
+        assertEquals(Money.of(200), store.account(alice).orElseThrow().balance());
+
+        List<LedgerEntry> h = store.history(alice, 2);
+        assertEquals(Money.of(1300), h.get(0).amount());
+        assertEquals(alice, h.get(0).payer());
+        assertEquals(Money.of(500), h.get(1).amount());
+        assertEquals(alice, h.get(1).payee());
+        assertEquals(Status.NO_ACCOUNT, store.set(bob, Money.of(1), Reason.ADMIN, null).status());
+    }
+
+    @Test
+    void readsNewEntriesInOrder() throws Exception {
+        long start = store.lastId();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        store.transfer(alice, bob, Money.of(5), Reason.PAY, null);
+        List<LedgerEntry> after = store.after(start, 10);
+        assertEquals(3, after.size());
+        assertEquals(Reason.PAY, after.get(2).reason());
+        assertEquals(after.get(2).id(), store.lastId());
+    }
+
+    @Test
+    void listsTheRichestFirst() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", Money.of(5000));
+        assertEquals(List.of("Bob", "Alice"), store.top(10).stream().map(Account::name).toList());
+    }
+
+    @Test
+    void paymentsAtTheSameTimeNeverCreateOrLoseMoney() throws Exception {
+        List<UUID> players = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            UUID id = UUID.randomUUID();
+            players.add(id);
+            store.open(id, "p" + i, Money.of(100));
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        List<Future<?>> jobs = new ArrayList<>();
+        for (int t = 0; t < 8; t++) {
+            int seed = t;
+            jobs.add(pool.submit(() -> {
+                Random random = new Random(seed);
+                for (int i = 0; i < 50; i++) {
+                    UUID from = players.get(random.nextInt(4));
+                    UUID to = players.get(random.nextInt(4));
+                    store.transfer(from, to, Money.of(1 + random.nextInt(30)), Reason.PAY, null);
+                }
+                return null;
+            }));
+        }
+        for (Future<?> job : jobs) {
+            job.get();
+        }
+        pool.shutdown();
+        long total = 0;
+        for (UUID id : players) {
+            total += store.account(id).orElseThrow().balance().amount();
+        }
+        assertEquals(400, total);
+    }
+}

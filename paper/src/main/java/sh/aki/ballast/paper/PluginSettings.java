@@ -1,0 +1,65 @@
+package sh.aki.ballast.paper;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.UUID;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+import sh.aki.ballast.core.Currency;
+import sh.aki.ballast.core.DatabaseSettings;
+import sh.aki.ballast.core.Dialect;
+import sh.aki.ballast.core.Money;
+
+/** What config.yml says. */
+record PluginSettings(String serverName, String language, Currency currency, DatabaseSettings database,
+        String tablePrefix) {
+
+    static PluginSettings load(FileConfiguration c, Path folder) throws IOException {
+        String server = c.getString("server-name", "").trim();
+        if (server.isEmpty()) {
+            server = serverId(folder);
+        }
+        ConfigurationSection money = c.getConfigurationSection("currency");
+        Currency currency = new Currency(
+                money.getString("name", "円"),
+                money.getString("symbol", "¥"),
+                money.getString("format", "{symbol}{amount}"),
+                Money.of(Math.max(0, money.getLong("starting-balance", 1000))));
+
+        ConfigurationSection s = c.getConfigurationSection("storage");
+        Dialect dialect = switch (s.getString("type", "sqlite").toLowerCase(Locale.ROOT)) {
+            case "sqlite" -> Dialect.SQLITE;
+            case "mysql", "mariadb" -> Dialect.MYSQL;
+            case "postgresql", "postgres" -> Dialect.POSTGRESQL;
+            default -> throw new IllegalArgumentException("storage.type must be sqlite, mysql or postgresql");
+        };
+        int port = s.getInt("port", 0);
+        if (port == 0) {
+            port = dialect == Dialect.POSTGRESQL ? 5432 : 3306;
+        }
+        DatabaseSettings database = dialect == Dialect.SQLITE
+                ? DatabaseSettings.sqlite(folder.resolve("economy.db"))
+                : new DatabaseSettings(dialect, null, s.getString("host", "localhost"), port,
+                        s.getString("database", "ballast"), s.getString("user", "ballast"),
+                        s.getString("password", ""), Math.max(1, s.getInt("pool-size", 4)));
+        return new PluginSettings(server, c.getString("language", "auto").toLowerCase(Locale.ROOT), currency,
+                database, s.getString("table-prefix", "ballast_"));
+    }
+
+    /** A name made once for this server and kept, for when server-name is not set. */
+    private static String serverId(Path folder) throws IOException {
+        Path file = folder.resolve("server-id.txt");
+        if (Files.exists(file)) {
+            String id = Files.readString(file).trim();
+            if (!id.isEmpty()) {
+                return id;
+            }
+        }
+        String id = "server-" + UUID.randomUUID().toString().substring(0, 8);
+        Files.createDirectories(folder);
+        Files.writeString(file, id + "\n");
+        return id;
+    }
+}

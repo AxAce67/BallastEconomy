@@ -1,0 +1,38 @@
+# This server's name in the money records, e.g. "survival". Give each server its own name.
+# Left empty, a random one is made and kept in server-id.txt.
+server-name: ""
+
+# Language for messages: auto (each player's game language), en or ja.
+language: auto
+
+# Where balances, land and listings are kept.
+storage:
+  # sqlite: a file in this folder, for a single server.
+  # mysql / postgresql: a shared database, needed when several servers share one economy.
+  type: sqlite
+  # The rest is only for mysql and postgresql.
+  host: localhost
+  # 0: the usual port (3306 for mysql, 5432 for postgresql).
+  port: 0
+  database: ballast
+  user: ballast
+  password: ""
+  pool-size: 4
+  # Put before every table name, so the database can be shared with other plugins.
+  table-prefix: "ballast_"
+
+# How servers tell each other about changes (a payment, a sale).
+messaging:
+  # auto: Redis if configured, otherwise the database.
+  type: auto
+
+# The money players see. All amounts are whole numbers.
+currency:
+  # Used in messages, e.g. "円", "coins".
+  name: "円"
+  symbol: "¥"
+  # How amounts are shown: {symbol}, {amount} and {name} are filled in.
+  # "¥1,500" -> "{symbol}{amount}", "1,500円" -> "{amount}{name}", "1,500 coins" -> "{amount} {name}"
+  format: "{symbol}{amount}"
+  # What a player has the first time they join.
+  starting-balance: 1000

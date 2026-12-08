@@ -1,0 +1,30 @@
+package sh.aki.ballast.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class MoneyTest {
+
+    @Test
+    void addsAndSubtracts() {
+        assertEquals(Money.of(150), Money.of(100).plus(Money.of(50)));
+        assertEquals(Money.of(70), Money.of(100).minus(Money.of(30)));
+    }
+
+    @Test
+    void neverGoesBelowZero() {
+        assertFalse(Money.of(10).covers(Money.of(11)));
+        assertThrows(IllegalArgumentException.class, () -> Money.of(10).minus(Money.of(11)));
+        assertThrows(IllegalArgumentException.class, () -> Money.of(-1));
+    }
+
+    @Test
+    void refusesToOverflow() {
+        assertThrows(ArithmeticException.class, () -> Money.of(Long.MAX_VALUE).plus(Money.of(1)));
+        assertTrue(Money.of(Long.MAX_VALUE).covers(Money.of(1)));
+    }
+}

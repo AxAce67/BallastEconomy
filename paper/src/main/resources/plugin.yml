@@ -1,0 +1,30 @@
+name: BallastEconomy
+version: '${version}'
+main: sh.aki.ballast.paper.BallastPlugin
+api-version: '1.21.8'
+description: Economy, jobs, trading and land that keep themselves balanced.
+authors: [AxAce67]
+website: https://github.com/AxAce67/BallastEconomy
+# Optional: other plugins use our money through Vault.
+softdepend: [Vault, VaultUnlocked]
+# Downloaded by Paper on first start. The SQLite and MySQL drivers come with Paper.
+libraries:
+  - com.zaxxer:HikariCP:7.1.0
+  - org.postgresql:postgresql:42.7.15
+
+permissions:
+  ballast.balance:
+    description: See your own balance.
+    default: true
+  ballast.balance.others:
+    description: See other players' balances.
+    default: true
+  ballast.pay:
+    description: Pay other players.
+    default: true
+  ballast.top:
+    description: See the richest players.
+    default: true
+  ballast.admin:
+    description: Give, take and set money, and see anyone's history.
+    default: op

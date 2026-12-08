@@ -75,8 +75,8 @@ final class Boosts {
             }
             m.send(p, "boost.started", Placeholder.unparsed("what", what(p, b)),
                     Placeholder.unparsed("times", times(b.multiplier())),
-                    Placeholder.unparsed("minutes", Long.toString(Math.max(1, (b.ends() - System.currentTimeMillis())
-                            / 60_000))),
+                    Placeholder.unparsed("minutes", Long.toString(Math.max(1, (b.ends() - System.currentTimeMillis()
+                            + 59_999) / 60_000))),
                     Placeholder.unparsed("note", b.note()));
         }
     }

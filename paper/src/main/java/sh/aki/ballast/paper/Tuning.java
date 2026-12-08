@@ -201,7 +201,7 @@ final class Tuning {
         }
         plugin.getLogger().info("Tuning: " + plan.changes().size() + " values moved, " + plan.drifts().size()
                 + " far from target" + (plan.settled() ? ", settled" : "") + ".");
-        reload();
+        changed();
         return plan;
     }
 
@@ -225,6 +225,15 @@ final class Tuning {
         return s.tuner().read(stats, planned, jobs.hourly());
     }
 
+    /** Reads the values again here and tells the other servers to. */
+    private void changed() throws SQLException {
+        reload();
+        Signals s = plugin.signals();
+        if (s != null) {
+            s.send(Signals.TUNING);
+        }
+    }
+
     // --- Admin actions (worker thread) ----------------------------------------------------------------------
 
     /** Lets the rules move every value not set by hand. */
@@ -238,7 +247,7 @@ final class Tuning {
                 n++;
             }
         }
-        reload();
+        changed();
         return n;
     }
 
@@ -250,23 +259,23 @@ final class Tuning {
             }
         }
         long id = store.saveVersion(note);
-        reload();
+        changed();
         return id;
     }
 
     void setByHand(String key, double value) throws SQLException {
         store.set(key, value, Mode.MANUAL, "ADMIN", "hand");
-        reload();
+        changed();
     }
 
     void release(String key) throws SQLException {
         store.set(key, value(key), Mode.FIXED, "MODE", "released");
-        reload();
+        changed();
     }
 
     boolean rollback(long version) throws SQLException {
         boolean ok = store.restore(version);
-        reload();
+        changed();
         return ok;
     }
 }

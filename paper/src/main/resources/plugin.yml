@@ -11,6 +11,7 @@ softdepend: [Vault, VaultUnlocked, BlueMap]
 libraries:
   - com.zaxxer:HikariCP:7.1.0
   - org.postgresql:postgresql:42.7.15
+  - redis.clients:jedis:5.2.0
 
 permissions:
   ballast.balance:

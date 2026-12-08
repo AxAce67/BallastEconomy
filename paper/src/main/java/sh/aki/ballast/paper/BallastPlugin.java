@@ -33,6 +33,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Land land;
     private volatile Tuning tuning;
     private volatile Boosts boosts;
+    private volatile Signals signals;
     /** Typed as Object so this class loads without BlueMap. */
     private Object landMap;
     private volatile Quests quests;
@@ -132,7 +133,21 @@ public final class BallastPlugin extends JavaPlugin {
                     }
                 });
             }
-            accounts.every(WATCH_MILLIS, new LedgerWatcher(accounts, this::messages, settings.serverName()));
+            LedgerWatcher watcher = new LedgerWatcher(accounts, this::messages, settings.serverName());
+            accounts.every(WATCH_MILLIS, watcher);
+            signals = new Signals(this, settings.serverName());
+            signals.on(Signals.LEDGER, watcher);
+            store.afterMoney(() -> signals.send(Signals.LEDGER));
+            if (tuning != null) {
+                signals.on(Signals.TUNING, () -> {
+                    try {
+                        tuning.reload();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+            }
+            connectSignals();
             if (settings.jobs()) {
                 if (!new java.io.File(getDataFolder(), "jobs.yml").exists()) {
                     saveResource("jobs.yml", false);
@@ -145,6 +160,14 @@ public final class BallastPlugin extends JavaPlugin {
                 boostStore.migrate();
                 boosts = new Boosts(this, boostStore);
                 boosts.reload();
+                Boosts b = boosts;
+                signals.on(Signals.BOOSTS, () -> {
+                    try {
+                        b.reload();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
                 accounts.every(30_000, () -> {
                     try {
                         boosts.reload();
@@ -237,6 +260,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (signals != null) {
+            signals.close();
+        }
         if (landMap instanceof LandMap map) {
             map.stop();
         }
@@ -302,6 +328,35 @@ public final class BallastPlugin extends JavaPlugin {
 
     Accounts accounts() {
         return accounts;
+    }
+
+    /** Quick word to other servers. Null before start-up finished. */
+    Signals signals() {
+        return signals;
+    }
+
+    private void connectSignals() {
+        String type = getConfig().getString("messaging.type", "auto").toLowerCase(java.util.Locale.ROOT);
+        String host = getConfig().getString("messaging.redis.host", "").trim();
+        if (type.equals("redis") || type.equals("auto") && !host.isEmpty()) {
+            try {
+                signals.link(new Signals.Redis(this, signals, host.isEmpty() ? "127.0.0.1" : host,
+                        getConfig().getInt("messaging.redis.port", 6379),
+                        getConfig().getString("messaging.redis.password", ""),
+                        getConfig().getString("messaging.redis.channel", "ballast")));
+                getLogger().info("Telling other servers about changes through Redis.");
+                return;
+            } catch (RuntimeException e) {
+                getLogger().warning("Could not reach Redis (" + e.getMessage() + "); other servers will hear through "
+                        + (type.equals("redis") ? "the database" : "the proxy") + " instead.");
+                if (type.equals("redis")) {
+                    return;
+                }
+            }
+        }
+        if (type.equals("auto") || type.equals("proxy")) {
+            signals.link(new Signals.Proxy(this, signals));
+        }
     }
 
     /** Null when jobs are off. */

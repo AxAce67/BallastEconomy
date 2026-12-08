@@ -22,9 +22,16 @@ storage:
   table-prefix: "ballast_"
 
 # How servers tell each other about changes (a payment, a sale).
+# Every server always checks the database every few seconds; this only makes them hear sooner.
 messaging:
-  # auto: Redis if configured, otherwise the database.
+  # auto: Redis if a host is set, otherwise through the Velocity proxy (with Ballast on it too).
+  # redis / proxy / database (checks only).
   type: auto
+  redis:
+    host: ""
+    port: 6379
+    password: ""
+    channel: "ballast"
 
 # The money players see. All amounts are whole numbers.
 currency:

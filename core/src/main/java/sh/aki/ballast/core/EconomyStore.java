@@ -344,6 +344,7 @@ public final class EconomyStore {
 
     private void record(Connection c, UUID payer, UUID payee, Money amount, Reason reason, String note)
             throws SQLException {
+        moved.get()[0] = true;
         try (PreparedStatement p = c.prepareStatement("INSERT INTO " + ledger
                 + " (at, payer, payee, amount, reason, server, note) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
             p.setLong(1, clock.getAsLong());
@@ -392,15 +393,28 @@ public final class EconomyStore {
         return name.toLowerCase(Locale.ROOT);
     }
 
+    /** Whether the transaction on this thread wrote to the ledger. */
+    private final ThreadLocal<boolean[]> moved = ThreadLocal.withInitial(() -> new boolean[1]);
+    private volatile Runnable afterMoney = () -> { };
+
+    /** Runs after every committed transaction that moved money, on the thread that ran it. Keep it quick. */
+    public void afterMoney(Runnable r) {
+        this.afterMoney = r;
+    }
+
     /** Runs {@code work} in a transaction, committed when {@code keep} says so, and retried if it collided. */
     private <T> T inTransaction(Work<T> work, java.util.function.Predicate<T> keep) throws SQLException {
         for (int attempt = 1; ; attempt++) {
             try (Connection c = db.getConnection()) {
                 c.setAutoCommit(false);
+                moved.get()[0] = false;
                 try {
                     T result = work.run(c);
                     if (keep.test(result)) {
                         c.commit();
+                        if (moved.get()[0]) {
+                            afterMoney.run();
+                        }
                     } else {
                         c.rollback();
                     }

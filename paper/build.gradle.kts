@@ -15,6 +15,7 @@ dependencies {
     // Optional: other plugins use our money through it.
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1") { isTransitive = false }
     compileOnly("de.bluecolored:bluemap-api:2.7.3")
+    compileOnly("redis.clients:jedis:5.2.0")
     implementation(project(":core"))
     testImplementation("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
 }

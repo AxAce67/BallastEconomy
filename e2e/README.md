@@ -17,6 +17,7 @@ Then, from this folder after `npm install`:
     node prices.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
     node land-deals.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
     node quests.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
+    node signals.mjs /path/to/a/cmds /path/to/b/cmds [velocity port]
     node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
 
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite

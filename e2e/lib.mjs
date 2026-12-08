@@ -6,10 +6,11 @@ import fs from 'node:fs';
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /** Joins as a bot and prints what it is told. */
-export const join = (username, { port = 25660, locale = 'en_us' } = {}) => new Promise((ok, fail) => {
+// Through a Velocity proxy mineflayer never sees 'spawn', so there being logged in is taken as ready.
+export const join = (username, { port = 25660, locale = 'en_us', proxy = false } = {}) => new Promise((ok, fail) => {
   const b = mineflayer.createBot({ host: '127.0.0.1', port, username, version: '1.21.8', auth: 'offline' });
-  b.once('login', () => b.setSettings({ locale }));
-  b.once('spawn', () => ok(b));
+  b.once('login', () => { b.setSettings({ locale }); if (proxy) setTimeout(() => ok(b), 3000); });
+  if (!proxy) b.once('spawn', () => ok(b));
   b.once('kicked', r => fail(new Error('kicked ' + JSON.stringify(r))));
   b.on('message', m => { const t = m.toString(); if (t.trim() && !t.includes('joined the game')) console.log(`[${username}] ${t}`); });
   b._client.on('show_dialog', d => { b.lastDialog = d; });

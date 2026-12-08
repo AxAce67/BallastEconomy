@@ -35,6 +35,7 @@ final class BoostCommands {
                     plugin.accounts().async(() -> {
                         int n = b.store().stop(System.currentTimeMillis());
                         b.reload();
+                        plugin.signals().send(Signals.BOOSTS);
                         plugin.messages().send(s, "boost.stopped", Placeholder.unparsed("count", Integer.toString(n)));
                     }, () -> plugin.messages().send(s, "error"));
                     return Command.SINGLE_SUCCESS;
@@ -68,6 +69,7 @@ final class BoostCommands {
         plugin.accounts().async(() -> {
             b.store().start(job, x, now, now + minutes * 60_000L, "by " + s.getName());
             b.reload();
+            plugin.signals().send(Signals.BOOSTS);
             plugin.messages().send(s, "boost.set", Placeholder.unparsed("times", Boosts.times(x)),
                     Placeholder.unparsed("minutes", Integer.toString(minutes)));
         }, () -> plugin.messages().send(s, "error"));

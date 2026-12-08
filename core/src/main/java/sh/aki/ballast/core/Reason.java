@@ -12,6 +12,8 @@ public enum Reason {
     MARKET,
     /** Money given in a trade between two players. */
     TRADE,
+    /** Money held for an auction bid, or given back when outbid. The note says which. */
+    AUCTION,
     /** A fee kept by the server (listing fee, sales fee). The note says what for. */
     FEE,
     /** An admin giving, taking or setting money. */

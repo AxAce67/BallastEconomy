@@ -32,7 +32,7 @@ final class MarketCommands {
                                         .executes(c -> player(c, p -> sell(p, LongArgumentType.getLong(c, "price"),
                                                 IntegerArgumentType.getInteger(c, "amount")))))))
                 .then(Commands.literal("mine").executes(c -> player(c, p -> new MarketMenu(plugin).mine(p))))
-                .build(), "The market", List.of("market", "auction"));
+                .build(), "The market", List.of("market"));
 
         commands.register(Commands.literal("mail")
                 .requires(s -> s.getSender().hasPermission("ballast.market"))

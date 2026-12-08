@@ -59,6 +59,19 @@ market:
   # Open listings per player.
   max-listings: 10
 
+  # Auctions (/auction): the highest bid when time runs out wins. Bids are held until outbid.
+  # The sales fee above applies to the winning bid.
+  auctions:
+    enabled: true
+    default-hours: 24
+    max-hours: 72
+    # Each bid must beat the last by this share (at least 1).
+    min-increase: 0.05
+    # A bid this close to the end pushes the end back to this long from now.
+    extend-seconds: 60
+    # Running auctions per player.
+    max-auctions: 5
+
 # Chest shops (/shop): a chest that sells to players, or buys from them.
 shops:
   enabled: true

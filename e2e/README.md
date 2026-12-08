@@ -8,6 +8,12 @@ The server reads its console from a file, so the bots can run admin commands:
 Then, from this folder after `npm install`:
 
     node market.mjs /path/to/cmds
+    node shop.mjs /path/to/cmds
+    node trade.mjs /path/to/cmds
+    node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
+
+Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite
+database (needs `sqlite3`).
 
 `lib.mjs` has the helpers, including pressing dialog buttons (mineflayer 4.39 sends that packet in an old
 shape for 1.21.8).

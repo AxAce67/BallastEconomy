@@ -78,6 +78,13 @@ final class LedgerWatcher implements Runnable {
                             Placeholder.unparsed("amount", accounts.format(e.amount())));
                 }
             }
+            if (e.reason() == Reason.AUCTION && e.payee() != null && String.valueOf(e.note()).startsWith("outbid:")) {
+                Player before = Bukkit.getPlayer(e.payee());
+                if (before != null) {
+                    messages.get().send(before, "auction.outbid",
+                            Placeholder.unparsed("item", e.note().substring(7)));
+                }
+            }
             if (e.reason() == Reason.PAY && e.payee() != null) {
                 Player receiver = Bukkit.getPlayer(e.payee());
                 if (receiver != null) {

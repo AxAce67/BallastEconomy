@@ -15,7 +15,7 @@ import sh.aki.ballast.core.Money;
 /** What config.yml says. */
 record PluginSettings(String serverName, String language, Currency currency, DatabaseSettings database,
         String tablePrefix, long hourlyIncome, boolean jobs, int maxJobs, Market.Settings market,
-        boolean marketEnabled, Shops.Settings shops, boolean shopsEnabled) {
+        boolean marketEnabled, Auctions.Settings auctions, boolean auctionsEnabled, Shops.Settings shops, boolean shopsEnabled) {
 
     static PluginSettings load(FileConfiguration c, Path folder) throws IOException {
         String server = c.getString("server-name", "").trim();
@@ -53,6 +53,12 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
                         share(c.getDouble("market.sales-fee", 0.05)), Math.max(1, c.getInt("market.days", 7)),
                         Math.max(1, c.getInt("market.max-listings", 10))),
                 c.getBoolean("market.enabled", true),
+                new Auctions.Settings(Math.max(1, c.getInt("market.auctions.default-hours", 24)),
+                        Math.max(1, c.getInt("market.auctions.max-hours", 72)),
+                        share(c.getDouble("market.auctions.min-increase", 0.05)),
+                        Math.max(0, c.getInt("market.auctions.extend-seconds", 60)),
+                        Math.max(1, c.getInt("market.auctions.max-auctions", 5))),
+                c.getBoolean("market.auctions.enabled", true),
                 new Shops.Settings(share(c.getDouble("shops.sales-fee", 0)), Math.max(1, c.getInt("shops.max-shops",
                         20)), c.getBoolean("shops.teleport", true)),
                 c.getBoolean("shops.enabled", true));

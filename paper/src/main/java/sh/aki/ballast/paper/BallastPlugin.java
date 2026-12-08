@@ -10,6 +10,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.ballast.core.Database;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.jobs.JobStore;
+import sh.aki.ballast.core.market.AuctionStore;
 import sh.aki.ballast.core.market.MarketStore;
 import sh.aki.ballast.core.shop.ShopStore;
 
@@ -26,6 +27,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile JobService jobs;
     private volatile Market market;
     private volatile Shops shops;
+    private volatile Auctions auctions;
     private Trades trades;
     private Dialogs dialogs;
     private String serverName;
@@ -57,6 +59,18 @@ public final class BallastPlugin extends JavaPlugin {
                         throw new IllegalStateException("Could not close expired listings", e);
                     }
                 });
+                if (settings.auctionsEnabled()) {
+                    AuctionStore auctionStore = new AuctionStore(store, marketStore);
+                    auctionStore.migrate();
+                    auctions = new Auctions(this, auctionStore, settings.auctions());
+                    accounts.every(10_000, () -> {
+                        try {
+                            auctions.settle();
+                        } catch (java.sql.SQLException e) {
+                            throw new IllegalStateException("Could not end auctions", e);
+                        }
+                    });
+                }
             }
             if (settings.shopsEnabled()) {
                 ShopStore shopStore = new ShopStore(store);
@@ -111,6 +125,9 @@ public final class BallastPlugin extends JavaPlugin {
             if (shops != null) {
                 new ShopCommands(this).register(event.registrar());
             }
+            if (auctions != null) {
+                new AuctionCommands(this, auctions).register(event.registrar());
+            }
             new TradeCommands(this, trades).register(event.registrar());
         });
         if (getServer().getPluginManager().getPlugin("Vault") != null
@@ -151,6 +168,9 @@ public final class BallastPlugin extends JavaPlugin {
             }
             if (shops != null) {
                 shops.settings(settings.shops());
+            }
+            if (auctions != null) {
+                auctions.settings(settings.auctions());
             }
             if (jobs != null) {
                 jobs.configure(JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")), settings.maxJobs(),

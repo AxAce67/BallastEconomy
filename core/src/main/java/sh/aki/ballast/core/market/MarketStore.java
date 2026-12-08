@@ -330,7 +330,7 @@ public final class MarketStore {
         }
     }
 
-    private void addMail(Connection c, UUID player, String item, String note) throws SQLException {
+    void addMail(Connection c, UUID player, String item, String note) throws SQLException {
         try (PreparedStatement p = c.prepareStatement("INSERT INTO " + mail
                 + " (player, item, note, created, claimed) VALUES (?, ?, ?, ?, 0)")) {
             p.setString(1, player.toString());

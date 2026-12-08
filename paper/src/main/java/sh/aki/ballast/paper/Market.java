@@ -259,7 +259,7 @@ final class Market {
     }
 
     /** Gives an item back after a failed sale: to the player if here, else to their mailbox. Any thread. */
-    private void giveBack(UUID id, ItemStack item) {
+    void giveBack(UUID id, ItemStack item) {
         Bukkit.getScheduler().runTask(plugin, () -> {
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
@@ -299,7 +299,7 @@ final class Market {
         return Long.parseLong(digits);
     }
 
-    private static String percent(double share) {
+    static String percent(double share) {
         double p = share * 100;
         return p == Math.rint(p) ? Long.toString((long) p) : String.format(java.util.Locale.ROOT, "%.1f", p);
     }

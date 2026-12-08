@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -175,6 +175,98 @@ abstract class StoreContract {
         }
         assertEquals(6 * 1000 - 100, total);
         assertEquals(Money.of(1100), store.account(alice).orElseThrow().balance());
+    }
+
+    @Test
+    void auctionsHoldBidsAndPayTheSellerAtTheEnd() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        sh.aki.ballast.core.market.AuctionStore auctions = new sh.aki.ballast.core.market.AuctionStore(store, market);
+        auctions.migrate();
+        auctions.migrate();
+        UUID carol = UUID.fromString("00000000-0000-0000-0000-00000000000c");
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        store.open(carol, "Carol", START);
+        long id = auctions.start(alice, "X", "diamond", "Diamond", 2, Money.of(100), clock.get() + 1_000, "t");
+
+        assertEquals(Status.TOO_MUCH, auctions.bid(id, bob, Money.of(99), 0.05, 0).status());
+        assertEquals(Status.INVALID, auctions.bid(id, alice, Money.of(500), 0.05, 0).status());
+        assertEquals(Status.OK, auctions.bid(id, bob, Money.of(100), 0.05, 0).status());
+        assertEquals(Money.of(900), store.account(bob).orElseThrow().balance());
+        assertEquals(Status.INVALID, auctions.bid(id, bob, Money.of(200), 0.05, 0).status());
+        var low = auctions.bid(id, carol, Money.of(104), 0.05, 0);
+        assertEquals(Status.TOO_MUCH, low.status());
+        assertEquals(105, low.minimum());
+        assertEquals(Status.NOT_ENOUGH, auctions.bid(id, carol, Money.of(5000), 0.05, 0).status());
+        assertEquals(Status.OK, auctions.bid(id, carol, Money.of(300), 0.05, 0).status());
+        assertEquals(Money.of(1000), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(700), store.account(carol).orElseThrow().balance());
+        assertEquals("Carol", auctions.get(id).bidderName());
+        assertEquals(1, auctions.mine(carol).size());
+        assertEquals(0, auctions.mine(bob).size());
+        assertEquals(false, auctions.cancel(id, alice));
+
+        // A bid near the end pushes it back.
+        long end = auctions.get(id).ends();
+        clock.set(end - 10);
+        assertEquals(Status.OK, auctions.bid(id, bob, Money.of(400), 0.05, 500).status());
+        assertTrue(auctions.get(id).ends() > end);
+        assertEquals(List.of(), auctions.settle(0.1, 10));
+
+        clock.addAndGet(10_000);
+        assertEquals(List.of(), auctions.open(0, 10));
+        var ended = auctions.settle(0.1, 10);
+        assertEquals(1, ended.size());
+        assertEquals("SOLD", ended.getFirst().status());
+        assertEquals(List.of(), auctions.settle(0.1, 10));
+        assertEquals(Money.of(1360), store.account(alice).orElseThrow().balance());
+        assertEquals(Money.of(600), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(1000), store.account(carol).orElseThrow().balance());
+        assertEquals(1, market.mailCount(bob));
+
+        // No bids: the item goes back; and an auction can be cancelled before anyone bids.
+        long quiet = auctions.start(alice, "Y", "dirt", "Dirt", 1, Money.of(5), clock.get() + 100, "t");
+        long gone = auctions.start(alice, "Z", "sand", "Sand", 1, Money.of(5), clock.get() + 100_000, "t");
+        assertTrue(auctions.cancel(gone, alice));
+        clock.addAndGet(1_000);
+        assertEquals("UNSOLD", auctions.settle(0.1, 10).getFirst().status());
+        assertEquals(2, market.mailCount(alice));
+        assertEquals(quiet, auctions.get(quiet).id());
+    }
+
+    @Test
+    void onlyOneOfTwoEqualBidsWins() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        sh.aki.ballast.core.market.AuctionStore auctions = new sh.aki.ballast.core.market.AuctionStore(store, market);
+        auctions.migrate();
+        store.open(alice, "Alice", START);
+        List<UUID> bidders = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            UUID id = UUID.randomUUID();
+            bidders.add(id);
+            store.open(id, "b" + i, START);
+        }
+        long id = auctions.start(alice, "X", "diamond", "Diamond", 1, Money.of(100), clock.get() + 1_000_000, "t");
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        List<Future<Status>> tries = new ArrayList<>();
+        for (UUID b : bidders) {
+            tries.add(pool.submit(() -> auctions.bid(id, b, Money.of(100), 0.05, 0).status()));
+        }
+        int won = 0;
+        for (Future<Status> f : tries) {
+            if (f.get() == Status.OK) {
+                won++;
+            }
+        }
+        pool.shutdown();
+        assertEquals(1, won);
+        long total = 0;
+        for (UUID b : bidders) {
+            total += store.account(b).orElseThrow().balance().amount();
+        }
+        assertEquals(6 * 1000 - 100, total);
     }
 
     @Test

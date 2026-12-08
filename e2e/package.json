@@ -1,0 +1,9 @@
+{
+  "name": "ballast-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Bots that play on a test server to check Ballast Economy end to end.",
+  "dependencies": {
+    "mineflayer": "4.39.0"
+  }
+}

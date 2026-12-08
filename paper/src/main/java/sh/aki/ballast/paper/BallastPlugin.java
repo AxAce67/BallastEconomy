@@ -26,6 +26,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile JobService jobs;
     private volatile Market market;
     private volatile Shops shops;
+    private Trades trades;
     private Dialogs dialogs;
     private String serverName;
     private volatile Accounts accounts;
@@ -92,6 +93,8 @@ public final class BallastPlugin extends JavaPlugin {
         if (shops != null) {
             getServer().getPluginManager().registerEvents(new ShopListener(this, shops), this);
         }
+        trades = new Trades(this);
+        getServer().getPluginManager().registerEvents(trades, this);
         if (jobs != null) {
             getServer().getPluginManager().registerEvents(new JobListener(this, jobs), this);
             Bukkit.getScheduler().runTaskTimer(this, jobs::flush, PAY_TICKS, PAY_TICKS);
@@ -108,6 +111,7 @@ public final class BallastPlugin extends JavaPlugin {
             if (shops != null) {
                 new ShopCommands(this).register(event.registrar());
             }
+            new TradeCommands(this, trades).register(event.registrar());
         });
         if (getServer().getPluginManager().getPlugin("Vault") != null
                 || getServer().getPluginManager().getPlugin("VaultUnlocked") != null) {
@@ -121,6 +125,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (trades != null) {
+            trades.cancelAll();
+        }
         if (jobs != null) {
             jobs.flushNow();
         }

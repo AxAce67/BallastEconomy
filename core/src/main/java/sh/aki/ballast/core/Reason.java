@@ -10,6 +10,8 @@ public enum Reason {
     JOB,
     /** A sale on the market or in a shop: buyer to seller. The note says what was sold. */
     MARKET,
+    /** Money given in a trade between two players. */
+    TRADE,
     /** A fee kept by the server (listing fee, sales fee). The note says what for. */
     FEE,
     /** An admin giving, taking or setting money. */

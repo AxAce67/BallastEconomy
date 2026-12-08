@@ -34,6 +34,9 @@ permissions:
   ballast.shop:
     description: Open chest shops and find them.
     default: true
+  ballast.trade:
+    description: Trade with other players face to face.
+    default: true
   ballast.admin:
     description: Give, take and set money, and see anyone's history.
     default: op

@@ -18,6 +18,8 @@ final class Menu implements InventoryHolder {
 
     private final Inventory inventory;
     private final Map<Integer, Consumer<InventoryClickEvent>> actions = new HashMap<>();
+    private Consumer<InventoryClickEvent> bottom;
+    private Runnable onClose;
 
     Menu(int rows, Component title) {
         this.inventory = Bukkit.createInventory(this, rows * 9, title);
@@ -30,6 +32,16 @@ final class Menu implements InventoryHolder {
         } else {
             actions.remove(slot);
         }
+    }
+
+    /** Runs for clicks in the player's own inventory below the menu (still cancelled). */
+    void onBottomClick(Consumer<InventoryClickEvent> action) {
+        this.bottom = action;
+    }
+
+    /** Runs when the player closes the menu (or it is closed for them). */
+    void onClose(Runnable action) {
+        this.onClose = action;
     }
 
     @Override
@@ -51,6 +63,15 @@ final class Menu implements InventoryHolder {
                 if (action != null) {
                     action.accept(event);
                 }
+            } else if (event.getClickedInventory() != null && menu.bottom != null) {
+                menu.bottom.accept(event);
+            }
+        }
+
+        @EventHandler
+        void onClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+            if (event.getInventory().getHolder(false) instanceof Menu menu && menu.onClose != null) {
+                menu.onClose.run();
             }
         }
 

@@ -47,6 +47,10 @@ final class MarketMenu {
             Listing l = found.get(i);
             boolean own = l.seller().equals(player.getUniqueId());
             menu.set(i, listingIcon(player, l, own ? "market.click.cancel" : "market.click.buy"), click -> {
+                if (click.isShiftClick()) {
+                    new PriceMenu(plugin).open(player, Items.decode(l.item()), false);
+                    return;
+                }
                 player.closeInventory();
                 if (own) {
                     plugin.market().cancel(player, l);

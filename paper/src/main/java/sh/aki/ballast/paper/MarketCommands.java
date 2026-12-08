@@ -31,6 +31,14 @@ final class MarketCommands {
                                 .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64000))
                                         .executes(c -> player(c, p -> sell(p, LongArgumentType.getLong(c, "price"),
                                                 IntegerArgumentType.getInteger(c, "amount")))))))
+                .then(Commands.literal("price").executes(c -> player(c, p -> {
+                    org.bukkit.inventory.ItemStack hand = p.getInventory().getItemInMainHand();
+                    if (hand.getType().isAir()) {
+                        plugin.messages().send(p, "market.hold-item");
+                    } else {
+                        new PriceMenu(plugin).open(p, hand, false);
+                    }
+                })))
                 .then(Commands.literal("mine").executes(c -> player(c, p -> new MarketMenu(plugin).mine(p))))
                 .build(), "The market", List.of("market"));
 

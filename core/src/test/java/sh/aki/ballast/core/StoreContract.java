@@ -521,6 +521,40 @@ abstract class StoreContract {
     }
 
     @Test
+    void priceHistoryAveragesWhatReallySold() throws Exception {
+        var market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        var auctions = new sh.aki.ballast.core.market.AuctionStore(store, market);
+        auctions.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", Money.of(100_000));
+        long day = 86_400_000L;
+        clock.set(100 * day + 1000);
+        long a = market.list(alice, "X", "diamond", "Diamond", 2, Money.of(200), Money.ZERO, clock.get() + day, "t").id();
+        market.buy(a, bob, 0);
+        long b = market.list(alice, "X", "diamond", "Diamond", 1, Money.of(400), Money.ZERO, clock.get() + day, "t").id();
+        market.buy(b, bob, 0);
+        market.list(alice, "X", "diamond", "Diamond", 1, Money.of(9999), Money.ZERO, clock.get() + day, "t");
+        long au = auctions.start(alice, "X", "diamond", "Diamond", 4, Money.of(10), clock.get() + 1000, "t");
+        auctions.bid(au, bob, Money.of(800), 0.05, 0);
+        clock.set(102 * day + 5000);
+        auctions.settle(0, 10);
+        var history = new sh.aki.ballast.core.market.PriceHistory(store, java.time.ZoneOffset.UTC);
+        var days = history.history("DIAMOND", 4, 1);
+        assertEquals(4, days.size());
+        assertEquals(java.time.LocalDate.ofEpochDay(99), days.get(0).from());
+        assertTrue(Double.isNaN(days.get(0).unit()));
+        // The auction counts on the day it ended, not the day it was settled.
+        assertEquals(200.0, days.get(1).unit(), 1e-9);
+        assertEquals(7, days.get(1).sold());
+        assertEquals(0, days.get(2).sold());
+        assertEquals(0, days.get(3).sold());
+        var weeks = history.history("diamond", 1, 7);
+        assertEquals(7, weeks.getFirst().sold());
+        assertEquals(1400, weeks.getFirst().money());
+    }
+
+    @Test
     void shopsPayTheRightWayRound() throws Exception {
         sh.aki.ballast.core.shop.ShopStore shops = new sh.aki.ballast.core.shop.ShopStore(store);
         shops.migrate();

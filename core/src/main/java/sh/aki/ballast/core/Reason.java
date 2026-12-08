@@ -16,6 +16,8 @@ public enum Reason {
     AUCTION,
     /** Money held for a buy order, or given back when it is cancelled or runs out. */
     ORDER,
+    /** Buying, growing or shrinking land, and its daily tax. The note says which. */
+    LAND,
     /** A fee kept by the server (listing fee, sales fee). The note says what for. */
     FEE,
     /** An admin giving, taking or setting money. */

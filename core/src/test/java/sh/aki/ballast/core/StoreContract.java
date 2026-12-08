@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -342,6 +342,120 @@ abstract class StoreContract {
             paid += store.account(s).orElseThrow().balance().amount() - 1000;
         }
         assertEquals(40L * filled, paid);
+    }
+
+    private static sh.aki.ballast.core.land.Claim land(UUID owner, int x1, int z1, int x2, int z2) {
+        return new sh.aki.ballast.core.land.Claim(0, owner, null, "home", "s",
+                sh.aki.ballast.core.land.Box.of("w", x1, z1, x2, z2), sh.aki.ballast.core.land.Claim.defaultFlags(),
+                java.util.Set.of(), java.util.Map.of(), 5_000, 0);
+    }
+
+    @Test
+    void landIsPaidForAndKeptApart() throws Exception {
+        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        lands.migrate();
+        lands.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        var home = lands.create(land(alice, 0, 0, 9, 9), 400, 3);
+        assertEquals(Status.OK, home.status());
+        assertEquals(Money.of(600), store.account(alice).orElseThrow().balance());
+        // Too close to Alice's land for Bob; fine for Alice herself; overlapping is never fine.
+        var close = lands.create(land(bob, 12, 0, 20, 9), 10, 3);
+        assertEquals(Status.INVALID, close.status());
+        assertEquals(home.claim().id(), close.claim().id());
+        assertEquals(Money.of(1000), store.account(bob).orElseThrow().balance());
+        assertEquals(Status.OK, lands.create(land(bob, 13, 0, 20, 9), 10, 3).status());
+        assertEquals(Status.OK, lands.create(land(alice, 0, 10, 9, 12), 10, 3).status());
+        assertEquals(Status.INVALID, lands.create(land(alice, 5, 5, 6, 6), 0, 3).status());
+        assertEquals(Status.NOT_ENOUGH, lands.create(land(alice, 0, 100, 9, 109), 5000, 3).status());
+        assertEquals(2, lands.count(alice));
+        // Another world, or another server's world with the same name, is somewhere else.
+        var there = land(bob, 0, 0, 9, 9);
+        there = new sh.aki.ballast.core.land.Claim(0, bob, null, "x", "other", there.box(), there.flags(),
+                there.options(), there.people(), 0, 0);
+        assertEquals(Status.OK, lands.create(there, 0, 3).status());
+
+        // Growing pays the difference, shrinking gives some back; land can't grow into Bob's.
+        var claim = home.claim();
+        var grown = lands.resize(claim, sh.aki.ballast.core.land.Box.of("w", -2, 0, 9, 9), 80, 0, 3);
+        assertEquals(Money.of(510), store.account(alice).orElseThrow().balance());
+        assertEquals(Status.OK, grown.status());
+        assertEquals(Status.INVALID, lands.resize(grown.claim(), sh.aki.ballast.core.land.Box.of("w", 0, 0, 11, 9),
+                50, 0, 3).status());
+        var shrunk = lands.resize(grown.claim(), sh.aki.ballast.core.land.Box.of("w", 0, 0, 4, 9), 0, 100, 3);
+        assertEquals(Status.OK, shrunk.status());
+        assertEquals(Money.of(610), store.account(alice).orElseThrow().balance());
+        // A stale copy can't be resized again.
+        assertEquals(Status.NO_ACCOUNT, lands.resize(claim, sh.aki.ballast.core.land.Box.of("w", 0, 0, 3, 9), 0, 1, 3)
+                .status());
+
+        // Roles and settings are kept.
+        lands.setRole(claim.id(), bob, sh.aki.ballast.core.land.Role.MEMBER);
+        lands.setRole(claim.id(), carolId(), sh.aki.ballast.core.land.Role.BANNED);
+        lands.saveSettings(shrunk.claim().withName("Base").withOption(sh.aki.ballast.core.land.Option.PVP, true)
+                .withFlag(sh.aki.ballast.core.land.Role.VISITOR, sh.aki.ballast.core.land.Flag.ENTER, false));
+        var loaded = lands.get(claim.id());
+        assertEquals("Base", loaded.name());
+        assertEquals("Alice", loaded.ownerName());
+        assertEquals(sh.aki.ballast.core.land.Role.MEMBER, loaded.role(bob));
+        assertEquals(sh.aki.ballast.core.land.Role.BANNED, loaded.role(carolId()));
+        assertTrue(loaded.has(sh.aki.ballast.core.land.Option.PVP));
+        assertEquals(false, loaded.allows(UUID.randomUUID(), sh.aki.ballast.core.land.Flag.ENTER));
+        assertEquals(sh.aki.ballast.core.land.Box.of("w", 0, 0, 4, 9), loaded.box());
+        lands.setRole(claim.id(), bob, sh.aki.ballast.core.land.Role.VISITOR);
+        assertEquals(sh.aki.ballast.core.land.Role.VISITOR, lands.get(claim.id()).role(bob));
+        assertEquals(3, lands.load("s").size());
+
+        // Tax moves the paid-until time once; a stale copy can't pay twice.
+        assertEquals(Status.OK, lands.payTax(loaded, 90, loaded.paidUntil() + 86_400_000L));
+        assertEquals(Status.NO_ACCOUNT, lands.payTax(loaded, 90, loaded.paidUntil() + 86_400_000L));
+        assertEquals(Money.of(520), store.account(alice).orElseThrow().balance());
+        assertEquals(Status.NOT_ENOUGH, lands.payTax(lands.get(claim.id()), 100_000, 1));
+
+        // Giving land up pays back and frees the ground for Bob.
+        assertTrue(lands.delete(lands.get(claim.id()), 50));
+        assertEquals(false, lands.delete(loaded, 50));
+        assertEquals(Money.of(570), store.account(alice).orElseThrow().balance());
+        assertEquals(null, lands.get(claim.id()));
+        assertEquals(Status.OK, lands.create(land(bob, 1, 1, 2, 2), 0, 3).status());
+    }
+
+    private static UUID carolId() {
+        return UUID.fromString("00000000-0000-0000-0000-00000000000c");
+    }
+
+    @Test
+    void onlyOneOfManyClaimsOnTheSameGroundWins() throws Exception {
+        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        lands.migrate();
+        List<UUID> players = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            UUID id = UUID.randomUUID();
+            players.add(id);
+            store.open(id, "p" + i, START);
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        List<Future<Status>> tries = new ArrayList<>();
+        for (int i = 0; i < players.size(); i++) {
+            UUID p = players.get(i);
+            int shift = i;
+            tries.add(pool.submit(() -> lands.create(land(p, shift, 0, shift + 9, 9), 100, 3).status()));
+        }
+        int won = 0;
+        for (Future<Status> f : tries) {
+            if (f.get() == Status.OK) {
+                won++;
+            }
+        }
+        pool.shutdown();
+        assertEquals(1, won);
+        assertEquals(1, lands.load("s").size());
+        long total = 0;
+        for (UUID p : players) {
+            total += store.account(p).orElseThrow().balance().amount();
+        }
+        assertEquals(6 * 1000 - 100, total);
     }
 
     @Test

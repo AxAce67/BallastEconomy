@@ -44,7 +44,8 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
                 new sh.aki.ballast.core.land.LandPricing(Math.max(1, c.getLong("balance.hourly-income", 1000)),
                         (long) size * size, Math.max(0, c.getDouble("land.price-hours", 5)),
                         Math.max(0, c.getDouble("land.tax-hours-per-week", 1)),
-                        Math.max(0, c.getDouble("land.extra-tax-per-claim", 0.25))));
+                        Math.max(0, c.getDouble("land.extra-tax-per-claim", 0.25))),
+                share(c.getDouble("land.sale-fee", 0.05)), Math.max(1, c.getInt("land.max-rent-days", 30)));
     }
 
     static PluginSettings load(FileConfiguration c, Path folder) throws IOException {

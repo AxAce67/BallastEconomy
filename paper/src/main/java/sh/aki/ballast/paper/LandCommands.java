@@ -2,6 +2,7 @@ package sh.aki.ballast.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -21,11 +22,13 @@ final class LandCommands {
     private final BallastPlugin plugin;
     private final Land land;
     private final LandMenu menu;
+    private final LandDeals deals;
 
     LandCommands(BallastPlugin plugin, Land land) {
         this.plugin = plugin;
         this.land = land;
         this.menu = new LandMenu(plugin, land);
+        this.deals = new LandDeals(plugin, land);
     }
 
     void register(Commands commands) {
@@ -47,6 +50,33 @@ final class LandCommands {
                 .then(Commands.literal("tax").then(Commands.argument("days", IntegerArgumentType.integer(1, 30))
                         .executes(c -> player(c, p -> owned(p, cl -> land.prepay(p, cl,
                                 IntegerArgumentType.getInteger(c, "days")))))))
+                .then(Commands.literal("sell")
+                        .then(Commands.literal("cancel").executes(c -> player(c, p -> owned(p, cl -> deals.unsell(p, cl)))))
+                        .then(Commands.argument("price", LongArgumentType.longArg(1))
+                                .executes(c -> player(c, p -> owned(p, cl -> deals.sell(p, cl,
+                                        LongArgumentType.getLong(c, "price")))))))
+                .then(Commands.literal("market").executes(c -> player(c, deals::market)))
+                .then(Commands.literal("buy")
+                        .executes(c -> player(c, p -> here(p, cl -> deals.buy(p, cl.id()))))
+                        .then(Commands.argument("id", LongArgumentType.longArg(1))
+                                .executes(c -> player(c, p -> deals.buy(p, LongArgumentType.getLong(c, "id"))))))
+                .then(Commands.literal("plot")
+                        .executes(c -> player(c, deals::list))
+                        .then(Commands.literal("create").then(Commands.argument("rent", LongArgumentType.longArg(0))
+                                .executes(c -> player(c, p -> owned(p, cl -> deals.createPlot(p, cl,
+                                        LongArgumentType.getLong(c, "rent"), ""))))
+                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                        .executes(c -> player(c, p -> owned(p, cl -> deals.createPlot(p, cl,
+                                                LongArgumentType.getLong(c, "rent"),
+                                                StringArgumentType.getString(c, "name"))))))))
+                        .then(Commands.literal("delete").executes(c -> player(c, p -> owned(p, cl -> inPlot(p,
+                                pl -> deals.deletePlot(p, pl))))))
+                        .then(Commands.literal("leave").executes(c -> player(c, p -> inPlot(p, pl -> deals.leave(p, pl))))))
+                .then(Commands.literal("rent")
+                        .executes(c -> player(c, p -> inPlot(p, pl -> deals.rent(p, pl, 1))))
+                        .then(Commands.argument("days", IntegerArgumentType.integer(1, 365))
+                                .executes(c -> player(c, p -> inPlot(p, pl -> deals.rent(p, pl,
+                                        IntegerArgumentType.getInteger(c, "days")))))))
                 .then(role("trust", Role.MEMBER))
                 .then(role("manager", Role.MANAGER))
                 .then(role("untrust", Role.VISITOR))
@@ -91,6 +121,15 @@ final class LandCommands {
             plugin.messages().send(p, "land.not-here");
         } else {
             then.accept(c);
+        }
+    }
+
+    private void inPlot(Player p, Consumer<sh.aki.ballast.core.land.Plot> then) {
+        sh.aki.ballast.core.land.Plot pl = deals.plotAt(p.getLocation());
+        if (pl == null) {
+            plugin.messages().send(p, "plot.not-here");
+        } else {
+            then.accept(pl);
         }
     }
 

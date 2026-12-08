@@ -25,6 +25,8 @@ import sh.aki.ballast.core.land.ClaimIndex;
 import sh.aki.ballast.core.land.Flag;
 import sh.aki.ballast.core.land.LandPricing;
 import sh.aki.ballast.core.land.LandStore;
+import sh.aki.ballast.core.land.LandTrade;
+import sh.aki.ballast.core.land.Plot;
 import sh.aki.ballast.core.land.Role;
 
 /**
@@ -34,7 +36,7 @@ import sh.aki.ballast.core.land.Role;
 final class Land {
 
     record Settings(Set<String> worlds, Material tool, int minWidth, long maxArea, int gap, int maxClaims,
-            double refund, int graceDays, LandPricing pricing) {
+            double refund, int graceDays, LandPricing pricing, double saleFee, int maxRentDays) {
 
         boolean on(World world) {
             return worlds.isEmpty() || worlds.contains(world.getName());
@@ -58,7 +60,10 @@ final class Land {
 
     private final BallastPlugin plugin;
     private final LandStore store;
+    private final LandTrade trade;
     private final ClaimIndex index = new ClaimIndex();
+    /** Plots by land, on this server. Main thread. */
+    private final Map<Long, List<Plot>> plots = new HashMap<>();
     private final Map<UUID, Selection> selections = new HashMap<>();
     private final Map<UUID, Long> showing = new HashMap<>();
     private final Set<UUID> bypass = new HashSet<>();
@@ -67,7 +72,12 @@ final class Land {
     Land(BallastPlugin plugin, LandStore store, Settings settings) {
         this.plugin = plugin;
         this.store = store;
+        this.trade = new LandTrade(plugin.accounts().store(), store);
         this.settings = settings;
+    }
+
+    LandTrade trade() {
+        return trade;
     }
 
     Settings settings() {
@@ -89,7 +99,38 @@ final class Land {
         for (Claim c : all) {
             index.put(c);
         }
-        plugin.getLogger().info("Loaded " + all.size() + " pieces of land.");
+        List<Plot> all2 = trade.plots(plugin.serverName());
+        plots.clear();
+        plots.putAll(LandTrade.byClaim(all2));
+        plugin.getLogger().info("Loaded " + all.size() + " pieces of land and " + all2.size() + " plots.");
+    }
+
+    /** Reads this server's plots again. Worker thread. */
+    void reloadPlots() throws java.sql.SQLException {
+        Map<Long, List<Plot>> fresh = LandTrade.byClaim(trade.plots(plugin.serverName()));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            plots.clear();
+            plots.putAll(fresh);
+        });
+    }
+
+    List<Plot> plots(long claimId) {
+        return plots.getOrDefault(claimId, List.of());
+    }
+
+    /** The plot at a block of the given land, rented or not. */
+    Plot plotAt(Claim c, String world, int x, int y, int z) {
+        for (Plot p : plots(c.id())) {
+            if (p.contains(world, x, y, z)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    Plot plotAt(Location l) {
+        Claim c = at(l);
+        return c == null ? null : plotAt(c, l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
     }
 
     // --- Looking things up (main thread) --------------------------------------------------------------------
@@ -112,13 +153,33 @@ final class Land {
 
     /** Whether the player may do this here. Wilderness allows everything; admins in bypass mode too. */
     boolean can(Player p, Location l, Flag flag) {
-        Claim c = at(l);
-        return c == null || c.allows(p.getUniqueId(), flag) || bypass.contains(p.getUniqueId());
+        return can(p, l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), flag);
     }
 
     boolean can(Player p, Block b, Flag flag) {
-        Claim c = at(b);
-        return c == null || c.allows(p.getUniqueId(), flag) || bypass.contains(p.getUniqueId());
+        return can(p, b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), flag);
+    }
+
+    /**
+     * Inside a rented plot the tenant may do anything and the land's owner keeps their rights; everyone else is a
+     * visitor there (banned stays banned), so members can't walk into a tenant's room and take things.
+     */
+    private boolean can(Player p, String world, int x, int y, int z, Flag flag) {
+        Claim c = index.at(world, x, z);
+        UUID id = p.getUniqueId();
+        if (c == null || bypass.contains(id)) {
+            return true;
+        }
+        Plot plot = plotAt(c, world, x, y, z);
+        if (plot != null && plot.rented(System.currentTimeMillis())) {
+            if (id.equals(plot.tenant()) || id.equals(c.owner())) {
+                return true;
+            }
+            Role role = c.role(id);
+            return role == Role.BANNED ? false : flag == Flag.ENTER ? c.allows(id, flag)
+                    : c.flags().get(Role.VISITOR).contains(flag);
+        }
+        return c.allows(id, flag);
     }
 
     boolean manages(Player p, Claim c) {
@@ -187,7 +248,7 @@ final class Land {
             return;
         }
         Selection s = selections.computeIfAbsent(p.getUniqueId(), k -> new Selection());
-        int[] here = {b.getX(), b.getZ()};
+        int[] here = {b.getX(), b.getZ(), b.getY()};
         if (!b.getWorld().getName().equals(s.world)) {
             s.first = null;
             s.second = null;
@@ -219,13 +280,32 @@ final class Land {
                 Integer.toString(here[0])), Placeholder.unparsed("z", Integer.toString(here[1])));
         if (s.first != null && s.second != null) {
             Box box = Box.of(s.world, s.first[0], s.first[1], s.second[0], s.second[1]);
-            if (check(p, box, null)) {
+            Claim inside = at(b);
+            if (inside != null && box.world().equals(inside.box().world())
+                    && inside.box().contains(s.world, s.first[0], s.first[1])
+                    && inside.box().contains(s.world, s.second[0], s.second[1])
+                    && (p.getUniqueId().equals(inside.owner()) || inside.serverRun() && manages(p, inside))) {
+                // Both corners on your own land: you're marking out a plot.
+                m.send(p, "plot.picked", Placeholder.unparsed("size", box.width() + "×"
+                        + (Math.abs(s.first[2] - s.second[2]) + 1) + "×" + box.length()));
+            } else if (check(p, box, null)) {
                 m.send(p, "land.pick.ready", Placeholder.unparsed("width", Integer.toString(box.width())),
                         Placeholder.unparsed("length", Integer.toString(box.length())),
                         Placeholder.unparsed("price", plugin.accounts().format(Money.of(
                                 price(box.area())))));
             }
         }
+    }
+
+    /** The two picked corners with their heights, {x, z, y} each, or null. */
+    int[][] corners(Player p) {
+        Selection s = selections.get(p.getUniqueId());
+        return s == null || s.first == null || s.second == null || !p.getWorld().getName().equals(s.world) ? null
+                : new int[][] {s.first, s.second};
+    }
+
+    void clearSelection(Player p) {
+        selections.remove(p.getUniqueId());
     }
 
     Box selection(Player p) {
@@ -338,6 +418,12 @@ final class Land {
         if (!to.world().equals(c.box().world()) || !check(p, to, c)) {
             return;
         }
+        for (Plot plot : plots(c.id())) {
+            if (!plot.within(to)) {
+                m.send(p, "plot.in-the-way", Placeholder.unparsed("plot", plot.name()));
+                return;
+            }
+        }
                 long diff = c.serverRun() ? 0 : price(to.area()) - price(c.box().area());
         long charge = Math.max(0, diff);
         long refund = diff < 0 ? (long) Math.floor(-diff * settings.refund()) : 0;
@@ -370,6 +456,13 @@ final class Land {
 
     void abandon(Player p, Claim c) {
         Messages m = plugin.messages();
+        long now = System.currentTimeMillis();
+        for (Plot plot : plots(c.id())) {
+            if (plot.rented(now)) {
+                m.send(p, "plot.still-rented", Placeholder.unparsed("plot", plot.name()));
+                return;
+            }
+        }
         long refund = c.serverRun() ? 0 : (long) Math.floor(price(c.box().area())
                 * settings.refund());
         plugin.dialogs().confirm(p, m.get(p, "land.abandon.title"), null, List.of(
@@ -379,6 +472,7 @@ final class Land {
                     boolean done = store.delete(c, refund);
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         index.remove(c.id());
+                        plots.remove(c.id());
                         if (done) {
                             refreshBalance(c.owner());
                             m.send(p, "land.abandoned");
@@ -390,6 +484,11 @@ final class Land {
     }
 
     // --- Settings and people ---------------------------------------------------------------------------------
+
+    /** Puts land changed elsewhere (bought, say) into the index. Main thread. */
+    void replace(Claim c) {
+        index.put(c);
+    }
 
     /** Saves new settings (name, flags, options). Main thread. */
     void update(Claim changed) {
@@ -471,6 +570,16 @@ final class Land {
      */
     void collect() throws java.sql.SQLException {
         long now = System.currentTimeMillis();
+        List<Plot> ended = trade.expire(plugin.serverName(), now);
+        for (Plot p : ended) {
+            Player tenant = Bukkit.getPlayer(p.tenant());
+            if (tenant != null) {
+                plugin.messages().send(tenant, "plot.ended", Placeholder.unparsed("plot", p.name()));
+            }
+        }
+        if (!ended.isEmpty()) {
+            reloadPlots();
+        }
         List<Claim> due = new ArrayList<>();
         for (Claim c : snapshot()) {
             if (!c.serverRun() && c.paidUntil() <= now) {
@@ -497,7 +606,10 @@ final class Land {
             long overdue = now - fresh.paidUntil();
             if (overdue > settings.graceDays() * DAY) {
                 if (store.delete(fresh, 0)) {
-                    Bukkit.getScheduler().runTask(plugin, () -> index.remove(fresh.id()));
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        index.remove(fresh.id());
+                        plots.remove(fresh.id());
+                    });
                     plugin.getLogger().info("Let go of land " + fresh.id() + " (" + fresh.ownerName()
                             + "): tax unpaid for " + settings.graceDays() + " days.");
                     if (owner != null) {
@@ -539,7 +651,7 @@ final class Land {
         }
     }
 
-    private void refreshBalance(UUID id) {
+    void refreshBalance(UUID id) {
         if (id != null) {
             plugin.accounts().async(() -> plugin.accounts().refresh(id), () -> { });
         }

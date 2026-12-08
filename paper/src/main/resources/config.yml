@@ -113,6 +113,10 @@ land:
   refund: 0.5
   # Days of unpaid tax before land is let go.
   grace-days: 7
+  # Selling land to another player (/land sell): this share of the price is taken as a fee.
+  sale-fee: 0.05
+  # Renting out plots (/land plot): the most days a tenant may pay ahead.
+  max-rent-days: 30
 
 # Keeping the economy on target. Pay and prices start where the targets above put them, and stay there:
 # what players really earn is measured, and admins are told when something is far off. /ballast tune shows it.

@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "tuning", "tuning_log", "tuning_versions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -348,6 +348,47 @@ abstract class StoreContract {
         return new sh.aki.ballast.core.land.Claim(0, owner, null, "home", "s",
                 sh.aki.ballast.core.land.Box.of("w", x1, z1, x2, z2), sh.aki.ballast.core.land.Claim.defaultFlags(),
                 java.util.Set.of(), java.util.Map.of(), 5_000, 0);
+    }
+
+    @Test
+    void questsPayOnceAndBoostsAreShared() throws Exception {
+        var quests = new sh.aki.ballast.core.jobs.QuestStore(store);
+        quests.migrate();
+        quests.migrate();
+        store.open(alice, "Alice", START);
+        var mk = (java.util.function.IntFunction<sh.aki.ballast.core.jobs.Quest>) slot ->
+                new sh.aki.ballast.core.jobs.Quest(alice, "d100", slot, "miner",
+                        sh.aki.ballast.core.jobs.ActionType.BREAK, "stone", 10, 0, Money.of(70 + slot), false);
+        quests.create(List.of(mk.apply(0), mk.apply(1)));
+        // Made again elsewhere with other numbers: the first stays.
+        quests.create(List.of(new sh.aki.ballast.core.jobs.Quest(alice, "d100", 0, "fisher",
+                sh.aki.ballast.core.jobs.ActionType.FISH, "cod", 1, 0, Money.of(9999), false)));
+        var loaded = quests.load(alice, List.of("d100", "w14"));
+        assertEquals(2, loaded.size());
+        assertEquals("stone", loaded.getFirst().target());
+        quests.progress(List.of(loaded.getFirst().withProgress(4)));
+        quests.progress(List.of(loaded.getFirst().withProgress(2)));
+        assertEquals(4, quests.load(alice, List.of("d100")).getFirst().progress());
+        assertEquals(Status.OK, quests.complete(loaded.getFirst()));
+        assertEquals(Status.NO_ACCOUNT, quests.complete(loaded.getFirst()));
+        assertEquals(Money.of(1070), store.account(alice).orElseThrow().balance());
+        var after = quests.load(alice, List.of("d100")).getFirst();
+        assertTrue(after.done());
+        assertEquals(10, after.progress());
+        assertEquals(2, quests.forget(101));
+        assertEquals(0, quests.load(alice, List.of("d100")).size());
+
+        var boosts = new sh.aki.ballast.core.jobs.BoostStore(store);
+        boosts.migrate();
+        boosts.start(null, 2, 1000, 5000, "weekend");
+        boosts.start("miner", 1.5, 3000, 9000, "mining week");
+        var now = boosts.current(2000);
+        assertEquals(2, now.size());
+        assertEquals(2.0, sh.aki.ballast.core.jobs.BoostStore.multiplier(now, "fisher", 2000), 1e-9);
+        assertEquals(3.0, sh.aki.ballast.core.jobs.BoostStore.multiplier(now, "miner", 4000), 1e-9);
+        assertEquals(1.5, sh.aki.ballast.core.jobs.BoostStore.multiplier(boosts.current(6000), "miner", 6000), 1e-9);
+        assertEquals(1, boosts.stop(6000));
+        assertEquals(0, boosts.current(6000).size());
     }
 
     @Test

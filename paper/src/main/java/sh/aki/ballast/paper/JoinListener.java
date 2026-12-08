@@ -18,7 +18,10 @@ final class JoinListener implements Listener {
     private final Logger log;
 
     /** @param jobs null when jobs are off; market likewise */
-    JoinListener(Accounts accounts, JobService jobs, Market market, Logger log) {
+    private final Quests quests;
+
+    JoinListener(Accounts accounts, JobService jobs, Quests quests, Market market, Logger log) {
+        this.quests = quests;
         this.accounts = accounts;
         this.jobs = jobs;
         this.market = market;
@@ -34,6 +37,9 @@ final class JoinListener implements Listener {
             accounts.join(event.getUniqueId(), event.getName());
             if (jobs != null) {
                 jobs.load(event.getUniqueId());
+                if (quests != null) {
+                    quests.load(event.getUniqueId(), quests.activeJobs(event.getUniqueId()));
+                }
             }
         } catch (SQLException e) {
             log.log(Level.SEVERE, "Could not open the account of " + event.getName(), e);
@@ -45,12 +51,20 @@ final class JoinListener implements Listener {
         if (market != null) {
             market.remind(event.getPlayer());
         }
+        if (quests != null) {
+            org.bukkit.entity.Player p = event.getPlayer();
+            org.bukkit.Bukkit.getScheduler().runTaskLater(org.bukkit.plugin.java.JavaPlugin.getPlugin(BallastPlugin.class),
+                    () -> quests.greet(p), 60);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     void onQuit(PlayerQuitEvent event) {
         if (jobs != null) {
             jobs.unload(event.getPlayer().getUniqueId());
+        }
+        if (quests != null) {
+            quests.forget(event.getPlayer().getUniqueId());
         }
         accounts.quit(event.getPlayer().getUniqueId());
     }

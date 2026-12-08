@@ -139,3 +139,16 @@ tuning:
   land:
     min: 0.5
     max: 3
+
+# Daily and weekly quests (/jobs quests), made from each player's jobs. "hours" is how long a quest takes with
+# steady work; "bonus-hours" is the reward, in hours of the hourly income.
+quests:
+  enabled: true
+  daily:
+    count: 3
+    hours: 0.25
+    bonus-hours: 0.25
+  weekly:
+    count: 1
+    hours: 1.5
+    bonus-hours: 1.5

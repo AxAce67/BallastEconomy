@@ -62,4 +62,8 @@ final class Messages {
     void send(CommandSender to, String key, TagResolver... tags) {
         to.sendMessage(get(to, key, tags));
     }
+
+    void sendActionBar(CommandSender to, String key, TagResolver... tags) {
+        to.sendActionBar(get(to, key, tags));
+    }
 }

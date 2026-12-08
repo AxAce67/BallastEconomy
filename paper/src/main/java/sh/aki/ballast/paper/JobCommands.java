@@ -38,6 +38,13 @@ final class JobCommands {
                 .requires(s -> s.getSender().hasPermission("ballast.jobs"))
                 .executes(c -> player(c, p -> new JobsMenu(plugin).open(p)))
                 .then(Commands.literal("join").then(job().executes(c -> player(c, p -> join(p, jobId(c))))))
+                .then(Commands.literal("quests").executes(c -> player(c, p -> {
+                    if (plugin.quests() == null) {
+                        plugin.messages().send(p, "quest.off");
+                    } else {
+                        plugin.quests().show(p);
+                    }
+                })))
                 .then(Commands.literal("leave").then(job().executes(c -> player(c, p -> leave(p, jobId(c))))))
                 .then(Commands.literal("top").then(job().executes(c -> {
                     top(c.getSource().getSender(), jobId(c));

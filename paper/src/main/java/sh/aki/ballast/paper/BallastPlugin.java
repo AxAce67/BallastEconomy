@@ -32,6 +32,8 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Shops shops;
     private volatile Land land;
     private volatile Tuning tuning;
+    private volatile Boosts boosts;
+    private volatile Quests quests;
     private volatile Auctions auctions;
     private volatile Orders orders;
     private Trades trades;
@@ -137,6 +139,24 @@ public final class BallastPlugin extends JavaPlugin {
                 jobStore.migrate();
                 jobs = new JobService(this, jobStore, JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")),
                         settings.maxJobs(), settings.hourlyIncome());
+                sh.aki.ballast.core.jobs.BoostStore boostStore = new sh.aki.ballast.core.jobs.BoostStore(store);
+                boostStore.migrate();
+                boosts = new Boosts(this, boostStore);
+                boosts.reload();
+                accounts.every(30_000, () -> {
+                    try {
+                        boosts.reload();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException("Could not read pay events", e);
+                    }
+                });
+                if (getConfig().getBoolean("quests.enabled", true)) {
+                    sh.aki.ballast.core.jobs.QuestStore questStore = new sh.aki.ballast.core.jobs.QuestStore(store);
+                    questStore.migrate();
+                    questStore.forget(java.time.LocalDate.now().toEpochDay() - 14);
+                    quests = new Quests(this, jobs, questStore, Quests.Settings.from(getConfig()
+                            .getConfigurationSection("quests")));
+                }
             }
         } catch (Exception e) {
             getLogger().log(Level.SEVERE, "Could not start: check storage in config.yml", e);
@@ -144,7 +164,7 @@ public final class BallastPlugin extends JavaPlugin {
             return;
         }
 
-        getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, market, getLogger()), this);
+        getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
         getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
         // After /reload or a late load, players already here need their accounts too.
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -152,6 +172,9 @@ public final class BallastPlugin extends JavaPlugin {
                 accounts.join(p.getUniqueId(), p.getName());
                 if (jobs != null) {
                     jobs.load(p.getUniqueId());
+                    if (quests != null) {
+                        quests.load(p.getUniqueId(), quests.activeJobs(p.getUniqueId()));
+                    }
                 }
             }, () -> { });
         }
@@ -168,6 +191,9 @@ public final class BallastPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new JobListener(this, jobs), this);
             Bukkit.getScheduler().runTaskTimer(this, jobs::flush, PAY_TICKS, PAY_TICKS);
             Bukkit.getScheduler().runTaskTimer(this, () -> jobs.feedback().tick(), 20, 20);
+            if (quests != null) {
+                Bukkit.getScheduler().runTaskTimer(this, quests::tick, 1200, 1200);
+            }
         }
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             new EconomyCommands(this).register(event.registrar());
@@ -208,6 +234,13 @@ public final class BallastPlugin extends JavaPlugin {
         }
         if (jobs != null) {
             jobs.flushNow();
+            if (quests != null) {
+                try {
+                    quests.saveAll();
+                } catch (java.sql.SQLException e) {
+                    getLogger().log(Level.WARNING, "Could not save quest progress", e);
+                }
+            }
         }
         if (accounts != null) {
             accounts.close();
@@ -235,6 +268,9 @@ public final class BallastPlugin extends JavaPlugin {
             }
             if (tuning != null) {
                 tuning.settings(settings.tuning());
+            }
+            if (quests != null) {
+                quests.settings(Quests.Settings.from(getConfig().getConfigurationSection("quests")));
             }
             if (auctions != null) {
                 auctions.settings(settings.auctions());
@@ -275,6 +311,16 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when buy orders are off. */
     Orders orders() {
         return orders;
+    }
+
+    /** Null when jobs are off. */
+    Boosts boosts() {
+        return boosts;
+    }
+
+    /** Null when jobs or quests are off. */
+    Quests quests() {
+        return quests;
     }
 
     /** Null when tuning is off. */

@@ -69,6 +69,7 @@ final class EconomyCommands {
                 .then(admin("set", 0, (s, n, a) -> change(s, n, a, Change.SET)))
                 .then(Commands.literal("history").then(player().executes(c -> run(c, s -> history(s, name(c))))))
                 .then(new TuneCommands(plugin).node())
+                .then(new BoostCommands(plugin).node())
                 .then(Commands.literal("import")
                         .executes(c -> run(c, s -> importFrom(s, "", false)))
                         .then(Commands.argument("plugin", com.mojang.brigadier.arguments.StringArgumentType.word())

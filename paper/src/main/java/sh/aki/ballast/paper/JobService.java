@@ -82,7 +82,9 @@ final class JobService {
     double rate(Job job, int level) {
         Tuning t = plugin.tuning();
         double tuned = t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.jobKey(job.id()));
-        return hourly / job.pointsPerHour() * config.leveling().bonus(level) * tuned;
+        Boosts b = plugin.boosts();
+        double boosted = b == null ? 1.0 : b.multiplier(job.id());
+        return hourly / job.pointsPerHour() * config.leveling().bonus(level) * tuned * boosted;
     }
 
     /** Loads a joining player's jobs. Blocks; called while they connect. */
@@ -132,6 +134,10 @@ final class JobService {
             Payroll.Earned e = payroll.add(player.getUniqueId(), job, reward.get(), count, rate(job, m.level()), now);
             int gained = m.addXp(e.xp(), c.leveling());
             feedback.earned(player, job, m, e.money());
+            Quests q = plugin.quests();
+            if (q != null) {
+                q.counted(player, job, type, target, count);
+            }
             if (gained > 0) {
                 feedback.levelUp(player, job, m.level());
             }
@@ -154,6 +160,10 @@ final class JobService {
             m.active(true);
         }
         save(player.getUniqueId(), m);
+        Quests q = plugin.quests();
+        if (q != null) {
+            q.refresh(player);
+        }
         return JoinResult.JOINED;
     }
 

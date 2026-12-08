@@ -14,7 +14,8 @@ import sh.aki.ballast.core.Money;
 
 /** What config.yml says. */
 record PluginSettings(String serverName, String language, Currency currency, DatabaseSettings database,
-        String tablePrefix, long hourlyIncome, boolean jobs, int maxJobs) {
+        String tablePrefix, long hourlyIncome, boolean jobs, int maxJobs, Market.Settings market,
+        boolean marketEnabled) {
 
     static PluginSettings load(FileConfiguration c, Path folder) throws IOException {
         String server = c.getString("server-name", "").trim();
@@ -47,7 +48,15 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
         return new PluginSettings(server, c.getString("language", "auto").toLowerCase(Locale.ROOT), currency,
                 database, s.getString("table-prefix", "ballast_"),
                 Math.max(0, c.getLong("balance.hourly-income", 1000)),
-                c.getBoolean("jobs.enabled", true), Math.max(1, c.getInt("jobs.max-jobs", 3)));
+                c.getBoolean("jobs.enabled", true), Math.max(1, c.getInt("jobs.max-jobs", 3)),
+                new Market.Settings(share(c.getDouble("market.listing-fee", 0.01)),
+                        share(c.getDouble("market.sales-fee", 0.05)), Math.max(1, c.getInt("market.days", 7)),
+                        Math.max(1, c.getInt("market.max-listings", 10))),
+                c.getBoolean("market.enabled", true));
+    }
+
+    private static double share(double v) {
+        return Math.max(0, Math.min(1, v));
     }
 
     /** A name made once for this server and kept, for when server-name is not set. */

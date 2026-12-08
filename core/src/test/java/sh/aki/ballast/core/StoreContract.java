@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -82,6 +82,99 @@ abstract class StoreContract {
         jobs.save(alice, m);
         assertTrue(!jobs.load(alice).get("miner").active());
         assertEquals(alice, jobs.top("miner", 5).getFirst().getKey());
+    }
+
+    @Test
+    void marketSalesMoveMoneyAndTheItemTogether() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        market.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+
+        var listed = market.list(alice, "ITEMDATA", "diamond", "Diamond", 4, Money.of(400), Money.of(4),
+                clock.get() + 100_000, "test");
+        assertEquals(Status.OK, listed.status());
+        assertEquals(Money.of(996), store.account(alice).orElseThrow().balance());
+        assertEquals(1, market.count(alice));
+        assertEquals("Alice", market.browse(null, null, sh.aki.ballast.core.market.MarketStore.Sort.NEWEST, 0, 10)
+                .getFirst().sellerName());
+        assertEquals(1, market.browse("diamond", null, sh.aki.ballast.core.market.MarketStore.Sort.CHEAPEST, 0, 10)
+                .size());
+        assertEquals(1, market.browse(null, "DIAM", sh.aki.ballast.core.market.MarketStore.Sort.NEWEST, 0, 10).size());
+
+        assertEquals(Status.INVALID, market.buy(listed.id(), alice, 0.05).status());
+        assertEquals(Status.OK, market.buy(listed.id(), bob, 0.05).status());
+        assertEquals(Status.NO_ACCOUNT, market.buy(listed.id(), bob, 0.05).status());
+        // 400 from Bob: 380 to Alice, 20 kept as the fee.
+        assertEquals(Money.of(600), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(1376), store.account(alice).orElseThrow().balance());
+        assertEquals(100.0, market.recentUnitPrice("diamond", 10), 1e-9);
+
+        var mail = market.mail(bob, 10);
+        assertEquals(1, mail.size());
+        assertEquals("ITEMDATA", mail.getFirst().item());
+        assertTrue(market.claim(mail.getFirst().id(), bob));
+        assertTrue(!market.claim(mail.getFirst().id(), bob));
+        assertEquals(0, market.mailCount(bob));
+    }
+
+    @Test
+    void unsoldListingsGoBackToTheSeller() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", Money.of(10));
+        long a = market.list(alice, "A", "stone", "Stone", 1, Money.of(5), Money.ZERO, clock.get() + 1_000_000, "t")
+                .id();
+        long b = market.list(alice, "B", "dirt", "Dirt", 1, Money.of(5), Money.ZERO, clock.get() + 5, "t").id();
+        long c = market.list(alice, "C", "sand", "Sand", 1, Money.of(50), Money.ZERO, clock.get() + 1_000_000, "t")
+                .id();
+
+        assertEquals(Status.NOT_ENOUGH, market.buy(c, bob, 0).status());
+        assertEquals(1, market.browse("sand", null, sh.aki.ballast.core.market.MarketStore.Sort.NEWEST, 0, 10).size());
+        assertTrue(market.cancel(a, alice));
+        assertTrue(!market.cancel(a, alice));
+        clock.addAndGet(100);
+        assertEquals(List.of(b), market.expire(10).stream().map(sh.aki.ballast.core.market.Listing::id).toList());
+        assertTrue(market.expire(10).isEmpty());
+        assertEquals(Status.NO_ACCOUNT, market.buy(b, bob, 0).status());
+        assertEquals(List.of("A", "B"), market.mail(alice, 10).stream().map(sh.aki.ballast.core.market.Mail::item)
+                .toList());
+    }
+
+    @Test
+    void onlyOneBuyerGetsAListing() throws Exception {
+        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        store.open(alice, "Alice", START);
+        List<UUID> buyers = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            UUID id = UUID.randomUUID();
+            buyers.add(id);
+            store.open(id, "b" + i, START);
+        }
+        long id = market.list(alice, "X", "diamond", "Diamond", 1, Money.of(100), Money.ZERO,
+                clock.get() + 1_000_000, "t").id();
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        List<Future<Status>> tries = new ArrayList<>();
+        for (UUID b : buyers) {
+            tries.add(pool.submit(() -> market.buy(id, b, 0).status()));
+        }
+        int won = 0;
+        for (Future<Status> f : tries) {
+            if (f.get() == Status.OK) {
+                won++;
+            }
+        }
+        pool.shutdown();
+        assertEquals(1, won);
+        long total = 0;
+        for (UUID b : buyers) {
+            total += store.account(b).orElseThrow().balance().amount();
+        }
+        assertEquals(6 * 1000 - 100, total);
+        assertEquals(Money.of(1100), store.account(alice).orElseThrow().balance());
     }
 
     @Test

@@ -6,10 +6,42 @@ public enum Dialect {
     MYSQL("BIGINT AUTO_INCREMENT PRIMARY KEY"),
     POSTGRESQL("BIGSERIAL PRIMARY KEY");
 
-    final String autoId;
+    private final String autoId;
 
     Dialect(String autoId) {
         this.autoId = autoId;
+    }
+
+    /** An auto-numbered primary key column type. */
+    public String autoId() {
+        return autoId;
+    }
+
+    /** A column type for long text (serialized items). */
+    public String longText() {
+        return this == MYSQL ? "MEDIUMTEXT" : "TEXT";
+    }
+
+    /**
+     * Creates a table and its indexes if missing. Indexes are "name (columns)"; MySQL has no CREATE INDEX IF NOT
+     * EXISTS, so there they go inside CREATE TABLE.
+     */
+    public void createTable(java.sql.Statement s, String table, String columns, String... indexes)
+            throws java.sql.SQLException {
+        StringBuilder sql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(table).append(" (").append(columns);
+        if (this == MYSQL) {
+            for (String index : indexes) {
+                sql.append(", INDEX ").append(index);
+            }
+        }
+        s.execute(sql.append(")").toString());
+        if (this != MYSQL) {
+            for (String index : indexes) {
+                int paren = index.indexOf('(');
+                s.execute("CREATE INDEX IF NOT EXISTS " + index.substring(0, paren).trim() + " ON " + table + " "
+                        + index.substring(paren));
+            }
+        }
     }
 
     /** An insert that does nothing when the primary key is already there. */

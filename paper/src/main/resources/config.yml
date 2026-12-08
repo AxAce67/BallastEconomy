@@ -46,3 +46,15 @@ jobs:
   enabled: true
   # How many jobs a player can be in at once.
   max-jobs: 3
+
+# The market (/ah): players list items for sale, on every server sharing the database.
+market:
+  enabled: true
+  # Paid when listing, as a share of the price (0.01 = 1%). Not refunded.
+  listing-fee: 0.01
+  # Kept from the price when something sells (0.05 = 5%).
+  sales-fee: 0.05
+  # Days before an unsold listing goes back to the seller's mailbox.
+  days: 7
+  # Open listings per player.
+  max-listings: 10

@@ -79,7 +79,7 @@ public final class EconomyStore {
                             + "accounts_balance (balance)" : "")
                     + ")");
             s.execute("CREATE TABLE IF NOT EXISTS " + ledger + " ("
-                    + "id " + dialect.autoId + ", "
+                    + "id " + dialect.autoId() + ", "
                     + "at BIGINT NOT NULL, "
                     + "payer CHAR(36), "
                     + "payee CHAR(36), "
@@ -489,6 +489,29 @@ public final class EconomyStore {
             Status s = debit(connection, from, amount);
             if (s == Status.OK) {
                 record(connection, from, null, amount, reason, note);
+            }
+            return s;
+        }
+
+        /** Moves money between players, touching the rows in a fixed order so opposite moves cannot deadlock. */
+        public Status transfer(UUID from, UUID to, Money amount, Reason reason, String note) throws SQLException {
+            if (amount.amount() == 0 || from.equals(to)) {
+                return Status.INVALID;
+            }
+            Status s;
+            if (from.compareTo(to) < 0) {
+                s = debit(connection, from, amount);
+                if (s == Status.OK) {
+                    s = credit(connection, to, amount);
+                }
+            } else {
+                s = credit(connection, to, amount);
+                if (s == Status.OK) {
+                    s = debit(connection, from, amount);
+                }
+            }
+            if (s == Status.OK) {
+                record(connection, from, to, amount, reason, note);
             }
             return s;
         }

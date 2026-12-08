@@ -14,12 +14,14 @@ final class JoinListener implements Listener {
 
     private final Accounts accounts;
     private final JobService jobs;
+    private final Market market;
     private final Logger log;
 
-    /** @param jobs null when jobs are off */
-    JoinListener(Accounts accounts, JobService jobs, Logger log) {
+    /** @param jobs null when jobs are off; market likewise */
+    JoinListener(Accounts accounts, JobService jobs, Market market, Logger log) {
         this.accounts = accounts;
         this.jobs = jobs;
+        this.market = market;
         this.log = log;
     }
 
@@ -35,6 +37,13 @@ final class JoinListener implements Listener {
             }
         } catch (SQLException e) {
             log.log(Level.SEVERE, "Could not open the account of " + event.getName(), e);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+        if (market != null) {
+            market.remind(event.getPlayer());
         }
     }
 

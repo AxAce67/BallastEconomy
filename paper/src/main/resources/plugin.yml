@@ -28,6 +28,9 @@ permissions:
   ballast.jobs:
     description: Join jobs and earn money from them.
     default: true
+  ballast.market:
+    description: Use the market and the mailbox.
+    default: true
   ballast.admin:
     description: Give, take and set money, and see anyone's history.
     default: op

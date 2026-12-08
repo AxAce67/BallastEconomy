@@ -10,6 +10,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.ballast.core.Database;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.jobs.JobStore;
+import sh.aki.ballast.core.market.MarketStore;
 
 /** The plugin on each game server. */
 public final class BallastPlugin extends JavaPlugin {
@@ -22,6 +23,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     private HikariDataSource database;
     private volatile JobService jobs;
+    private volatile Market market;
+    private Dialogs dialogs;
+    private String serverName;
     private volatile Accounts accounts;
     private volatile Messages messages;
 
@@ -37,6 +41,20 @@ public final class BallastPlugin extends JavaPlugin {
                     settings.serverName(), System::currentTimeMillis);
             store.migrate();
             accounts = new Accounts(store, settings.currency(), getLogger());
+            serverName = settings.serverName();
+            dialogs = new Dialogs(this);
+            if (settings.marketEnabled()) {
+                MarketStore marketStore = new MarketStore(store);
+                marketStore.migrate();
+                market = new Market(this, marketStore, settings.market());
+                accounts.every(60_000, () -> {
+                    try {
+                        market.expire();
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException("Could not close expired listings", e);
+                    }
+                });
+            }
             accounts.every(WATCH_MILLIS, new LedgerWatcher(accounts, this::messages, settings.serverName()));
             if (settings.jobs()) {
                 if (!new java.io.File(getDataFolder(), "jobs.yml").exists()) {
@@ -53,7 +71,7 @@ public final class BallastPlugin extends JavaPlugin {
             return;
         }
 
-        getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, getLogger()), this);
+        getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, market, getLogger()), this);
         getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
         // After /reload or a late load, players already here need their accounts too.
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -73,6 +91,9 @@ public final class BallastPlugin extends JavaPlugin {
             new EconomyCommands(this).register(event.registrar());
             if (jobs != null) {
                 new JobCommands(this).register(event.registrar());
+            }
+            if (market != null) {
+                new MarketCommands(this).register(event.registrar());
             }
         });
         if (getServer().getPluginManager().getPlugin("Vault") != null
@@ -105,6 +126,9 @@ public final class BallastPlugin extends JavaPlugin {
             PluginSettings settings = PluginSettings.load(getConfig(), getDataFolder().toPath());
             messages = Messages.load(this, settings.language());
             accounts.currency(settings.currency());
+            if (market != null) {
+                market.settings(settings.market());
+            }
             if (jobs != null) {
                 jobs.configure(JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")), settings.maxJobs(),
                         settings.hourlyIncome());
@@ -123,6 +147,19 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when jobs are off. */
     JobService jobs() {
         return jobs;
+    }
+
+    /** Null when the market is off. */
+    Market market() {
+        return market;
+    }
+
+    Dialogs dialogs() {
+        return dialogs;
+    }
+
+    String serverName() {
+        return serverName;
     }
 
     Messages messages() {

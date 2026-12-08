@@ -8,6 +8,10 @@ public enum Reason {
     PAY,
     /** Pay for work in a job; the note is the job id. */
     JOB,
+    /** A sale on the market or in a shop: buyer to seller. The note says what was sold. */
+    MARKET,
+    /** A fee kept by the server (listing fee, sales fee). The note says what for. */
+    FEE,
     /** An admin giving, taking or setting money. */
     ADMIN,
     /** Another plugin, through Vault. */

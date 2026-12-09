@@ -18,6 +18,7 @@ Then, from this folder after `npm install`:
     node land-deals.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
     node quests.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
     node signals.mjs /path/to/a/cmds /path/to/b/cmds [velocity port]
+    node map.mjs /path/to/cmds [http://127.0.0.1:8100]   # with BlueMap installed
     node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
 
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite

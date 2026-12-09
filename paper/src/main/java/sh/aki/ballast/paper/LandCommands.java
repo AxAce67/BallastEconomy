@@ -84,6 +84,15 @@ final class LandCommands {
                 .then(role("unban", Role.VISITOR))
                 .then(Commands.literal("admin").requires(s -> s.getSender().hasPermission("ballast.land.admin"))
                         .executes(c -> player(c, p -> land.buy(p, true))))
+                .then(Commands.literal("collect").requires(s -> s.getSender().hasPermission("ballast.land.admin"))
+                        .executes(c -> {
+                            org.bukkit.command.CommandSender s = c.getSource().getSender();
+                            plugin.accounts().async(() -> {
+                                land.collect();
+                                plugin.messages().send(s, "land.tax.collected");
+                            }, () -> plugin.messages().send(s, "error"));
+                            return Command.SINGLE_SUCCESS;
+                        }))
                 .then(Commands.literal("bypass").requires(s -> s.getSender().hasPermission("ballast.land.admin"))
                         .executes(c -> player(c, p -> plugin.messages().send(p, land.toggleBypass(p)
                                 ? "land.bypass.on" : "land.bypass.off"))))

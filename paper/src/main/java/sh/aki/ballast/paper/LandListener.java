@@ -504,6 +504,14 @@ final class LandListener implements Listener {
         }
     }
 
+    /** Getting on anything rideable: carts and boats, and horses, pigs, striders and the like. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    void onMount(org.bukkit.event.entity.EntityMountEvent e) {
+        if (e.getEntity() instanceof Player p && !(e.getMount() instanceof Player)) {
+            deny(e, p, e.getMount(), Flag.VEHICLES);
+        }
+    }
+
     /** Riding in does not get past the ENTER flag. */
     @EventHandler(priority = EventPriority.MONITOR)
     void onVehicle(VehicleMoveEvent e) {
@@ -725,6 +733,10 @@ final class LandListener implements Listener {
             if (from == null || !reaches(from, e.getBlock())) {
                 e.setCancelled(true);
             }
+            return;
+        }
+        if (who instanceof org.bukkit.entity.Sheep && e.getBlock().getType() == org.bukkit.Material.GRASS_BLOCK) {
+            // Sheep eating grass is how their wool grows back, not grief.
             return;
         }
         Claim c = at(e.getBlock());

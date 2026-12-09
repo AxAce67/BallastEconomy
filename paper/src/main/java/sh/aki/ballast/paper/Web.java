@@ -175,6 +175,10 @@ final class Web {
             json(x, 403, Map.of("error", "admin"));
             return;
         }
+        if ((route.startsWith("market/") || route.equals("mail")) && !s.market()) {
+            json(x, 403, Map.of("error", "market"));
+            return;
+        }
         WebApi.Answer a = post ? api.post(s, route, q) : api.get(s, route, q);
         json(x, a.status(), a.body());
     }

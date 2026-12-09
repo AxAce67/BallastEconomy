@@ -76,7 +76,8 @@ public final class Tuner {
 
     /**
      * Fees from how prices moved: rising faster than {@code target} a week calls for higher fees, which take more
-     * money out; slower, lower. {@code gain} is how much fees should move per point of difference.
+     * money out; slower, lower. {@code gain} is how much fees should move in a week per point of difference. The
+     * week is a rolling one seen by seven daily runs, so each run asks for a seventh of that.
      *
      * @param weekly prices now against a week ago, less 1 (0.03 = 3% up); NaN when there is no index yet.
      *     The reading keeps it, and the target, in percent.
@@ -84,7 +85,7 @@ public final class Tuner {
      */
     public static Reading fees(double current, double weekly, double target, double gain, long sales, long minSales) {
         boolean enough = !Double.isNaN(weekly) && sales >= minSales;
-        double desired = enough ? current * Math.max(0.1, 1 + gain * (weekly - target)) : Double.NaN;
+        double desired = enough ? current * Math.max(0.1, 1 + gain * (weekly - target) / 7) : Double.NaN;
         return new Reading(FEES, desired, weekly * 100, target * 100, sales);
     }
 

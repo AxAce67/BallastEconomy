@@ -27,5 +27,6 @@ check "Bob can't take it down" "$(post b "market/cancel?id=$L" | jq -r .result)"
 check "she takes it down" "$(post a "market/cancel?id=$L" | jq -r .result)" ok
 check "and it's back in the mailbox" "$(get a mail | jq -r length)" 1
 check "changes need the header" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -b $T/a "$U/api/market/buy?id=1")" 403
+check "signed in with the market allowed" "$(get b me | jq -r .market)" true
 check "fees show in the admin page" "$(get a admin | jq -r '[.readings[] | select(.key=="fees")] | length')" 1
 rm -rf $T

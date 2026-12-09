@@ -247,8 +247,9 @@ final class Tuning {
         sh.aki.ballast.core.market.PriceIndex index = plugin.priceIndex();
         if (index != null) {
             long yesterday = index.day(System.currentTimeMillis()) - 1;
-            var now = index.get(yesterday);
-            var before = index.get(yesterday - 7);
+            // Work them out now if the hourly run hasn't yet (it is idempotent).
+            var before = index.update(yesterday - 7);
+            var now = index.update(yesterday);
             boolean known = now != null && before != null && now.items() > 0 && before.value() > 0;
             out.add(Tuner.fees(value(Tuner.FEES), known ? now.value() / before.value() - 1 : Double.NaN,
                     s.priceTarget(), s.feeGain(), now == null ? 0 : now.sales(), s.minSales()));

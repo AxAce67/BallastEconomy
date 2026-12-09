@@ -369,6 +369,9 @@ abstract class StoreContract {
         // Admin sessions can be made shorter.
         long before = clock.get();
         var shortOne = web.session(web.redeem(web.issue(alice, true, 1000), 86_400_000, 50_000));
+        assertTrue(shortOne.admin() && !shortOne.market());
+        var trader = web.session(web.redeem(web.issue(bob, false, true, 1000), 86_400_000));
+        assertTrue(!trader.admin() && trader.market());
         assertTrue(shortOne.expires() < before + 60_000);
         // An old token is used up but starts nothing.
         String old = web.issue(bob, false, 300_000);
@@ -386,7 +389,7 @@ abstract class StoreContract {
         assertEquals(null, web.session(again));
         web.redeem(web.issue(bob, false, 1000), 10_000);
         web.redeem(web.issue(bob, false, 1000), 10_000);
-        assertEquals(2, web.endAll(bob));
+        assertEquals(3, web.endAll(bob)); // With the trader session above.
         web.forget();
     }
 
@@ -717,18 +720,27 @@ abstract class StoreContract {
         long mail = market.mail(bob, 10).getFirst().id();
         // Someone else's mail, or a fee they can't pay, changes nothing.
         assertEquals(Status.INVALID, market.listFromMail(mail, alice, "diamond", "Diamond", 2, Money.of(150),
-                Money.ZERO, clock.get() + 1_000_000, "t").status());
+                Money.ZERO, clock.get() + 1_000_000, "t", 5).status());
         assertEquals(Status.NOT_ENOUGH, market.listFromMail(mail, bob, "diamond", "Diamond", 2, Money.of(150),
-                Money.of(5_000), clock.get() + 1_000_000, "t").status());
+                Money.of(5_000), clock.get() + 1_000_000, "t", 5).status());
         assertEquals(1, market.mailCount(bob));
         var listed = market.listFromMail(mail, bob, "diamond", "Diamond", 2, Money.of(150), Money.of(3),
-                clock.get() + 1_000_000, "t");
+                clock.get() + 1_000_000, "t", 5);
         assertEquals(Status.OK, listed.status());
         assertEquals(0, market.mailCount(bob));
         assertEquals(Money.of(897), store.account(bob).orElseThrow().balance());
         assertEquals("GEM", market.listing(listed.id()).item());
         assertEquals(Status.INVALID, market.listFromMail(mail, bob, "diamond", "Diamond", 2, Money.of(150),
-                Money.ZERO, clock.get() + 1_000_000, "t").status());
+                Money.ZERO, clock.get() + 1_000_000, "t", 5).status());
+        // At the limit: nothing changes, and the mail stays.
+        long back = market.list(alice, "GEM2", "diamond", "Diamond", 1, Money.of(10), Money.ZERO,
+                clock.get() + 1_000_000, "t").id();
+        assertEquals(Status.OK, market.buy(back, bob, 0).status());
+        long second = market.mail(bob, 10).getFirst().id();
+        var full = market.listFromMail(second, bob, "diamond", "Diamond", 1, Money.of(10), Money.ZERO,
+                clock.get() + 1_000_000, "t", 1);
+        assertEquals(sh.aki.ballast.core.market.MarketStore.LIMIT, full.id());
+        assertEquals(1, market.mailCount(bob));
     }
 
     @Test
@@ -762,6 +774,8 @@ abstract class StoreContract {
         assertEquals(113, index.recent(1).getFirst().day());
         // Too few things in common: the value stays.
         assertEquals(110, index.update(120).value(), 1e-6);
+        // After a gap of weeks the chain carries on from the last value instead of starting at 100.
+        assertEquals(110, index.update(160).value(), 1e-6);
     }
 
     private void sell(sh.aki.ballast.core.market.MarketStore market, String key, long unit, int amount, long at)

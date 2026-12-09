@@ -29,6 +29,7 @@ public final class BallastPlugin extends JavaPlugin {
     private HikariDataSource database;
     private volatile JobService jobs;
     private volatile Market market;
+    private DeathListener death;
     private volatile sh.aki.ballast.core.market.PriceIndex priceIndex;
     private volatile Shops shops;
     private volatile Land land;
@@ -97,8 +98,11 @@ public final class BallastPlugin extends JavaPlugin {
                         }
                     });
                 }
-                priceIndex = new sh.aki.ballast.core.market.PriceIndex(store, java.time.ZoneId.systemDefault(),
-                        settings.auctionsEnabled());
+                if (!settings.auctionsEnabled()) {
+                    // Made anyway, so every server sharing the database works out prices from the same sales.
+                    new AuctionStore(store, marketStore).migrate();
+                }
+                priceIndex = new sh.aki.ballast.core.market.PriceIndex(store, java.time.ZoneId.systemDefault());
                 priceIndex.migrate();
                 Runnable index = () -> {
                     try {
@@ -218,10 +222,8 @@ public final class BallastPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
         getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
-        DeathListener.Settings death = DeathListener.Settings.of(getConfig());
-        if (death.share() > 0) {
-            getServer().getPluginManager().registerEvents(new DeathListener(this, death), this);
-        }
+        death = new DeathListener(this, DeathListener.Settings.of(getConfig()));
+        getServer().getPluginManager().registerEvents(death, this);
         // After /reload or a late load, players already here need their accounts too.
         for (Player p : Bukkit.getOnlinePlayers()) {
             accounts.async(() -> {
@@ -342,6 +344,9 @@ public final class BallastPlugin extends JavaPlugin {
             accounts.currency(settings.currency());
             if (market != null) {
                 market.settings(settings.market());
+            }
+            if (death != null) {
+                death.settings(DeathListener.Settings.of(getConfig()));
             }
             if (shops != null) {
                 shops.settings(settings.shops());

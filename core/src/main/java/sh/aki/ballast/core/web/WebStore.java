@@ -21,8 +21,19 @@ import sh.aki.ballast.core.EconomyStore;
  */
 public final class WebStore {
 
-    /** Who is signed in, and whether they could use admin pages when they asked for the link. */
-    public record Session(UUID player, boolean admin, long expires) {
+    /**
+     * Who is signed in, and what they were allowed when they asked for the link: admin pages, and the market
+     * (buying and listing). Rights are fixed then, because the player may not be online later to ask.
+     */
+    public record Session(UUID player, boolean admin, boolean market, long expires) {
+
+        int rights() {
+            return (admin ? 1 : 0) | (market ? 2 : 0);
+        }
+
+        static Session of(String player, int rights, long expires) {
+            return new Session(UUID.fromString(player), (rights & 1) != 0, (rights & 2) != 0, expires);
+        }
     }
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -44,7 +55,7 @@ public final class WebStore {
                     store.dialect().createTable(s, t,
                             "hash CHAR(64) PRIMARY KEY, "
                                     + "player CHAR(36) NOT NULL, "
-                                    + "admin INT NOT NULL, "
+                                    + "rights INT NOT NULL, "
                                     + "expires BIGINT NOT NULL");
                 }
             }
@@ -54,8 +65,13 @@ public final class WebStore {
 
     /** A new one-time sign-in token, good for {@code ttl} milliseconds. */
     public String issue(UUID player, boolean admin, long ttl) throws SQLException {
+        return issue(player, admin, false, ttl);
+    }
+
+    /** A new one-time sign-in token with the player's rights as they are now. */
+    public String issue(UUID player, boolean admin, boolean market, long ttl) throws SQLException {
         String raw = random();
-        insert(tokens, raw, player, admin, store.now() + ttl);
+        insert(tokens, raw, new Session(player, admin, market, store.now() + ttl));
         return raw;
     }
 
@@ -77,11 +93,11 @@ public final class WebStore {
         Session s = store.transaction(tx -> {
             Session found = null;
             try (PreparedStatement ps = tx.connection().prepareStatement(
-                    "SELECT player, admin, expires FROM " + tokens + " WHERE hash = ?")) {
+                    "SELECT player, rights, expires FROM " + tokens + " WHERE hash = ?")) {
                 ps.setString(1, hash);
                 try (ResultSet r = ps.executeQuery()) {
                     if (r.next()) {
-                        found = new Session(UUID.fromString(r.getString(1)), r.getInt(2) != 0, r.getLong(3));
+                        found = Session.of(r.getString(1), r.getInt(2), r.getLong(3));
                     }
                 }
             }
@@ -98,7 +114,7 @@ public final class WebStore {
             return null;
         }
         String raw = random();
-        insert(sessions, raw, s.player(), s.admin(), now + (s.admin() ? adminTtl : ttl));
+        insert(sessions, raw, new Session(s.player(), s.admin(), s.market(), now + (s.admin() ? adminTtl : ttl)));
         return raw;
     }
 
@@ -108,11 +124,11 @@ public final class WebStore {
             return null;
         }
         try (Connection c = store.connection(); PreparedStatement ps = c.prepareStatement(
-                "SELECT player, admin, expires FROM " + sessions + " WHERE hash = ? AND expires > ?")) {
+                "SELECT player, rights, expires FROM " + sessions + " WHERE hash = ? AND expires > ?")) {
             ps.setString(1, hash(raw));
             ps.setLong(2, store.now());
             try (ResultSet r = ps.executeQuery()) {
-                return r.next() ? new Session(UUID.fromString(r.getString(1)), r.getInt(2) != 0, r.getLong(3)) : null;
+                return r.next() ? Session.of(r.getString(1), r.getInt(2), r.getLong(3)) : null;
             }
         }
     }
@@ -155,14 +171,14 @@ public final class WebStore {
         }, ok -> true);
     }
 
-    private void insert(String table, String raw, UUID player, boolean admin, long expires) throws SQLException {
+    private void insert(String table, String raw, Session s) throws SQLException {
         store.transaction(tx -> {
             try (PreparedStatement ps = tx.connection().prepareStatement("INSERT INTO " + table
-                    + " (hash, player, admin, expires) VALUES (?, ?, ?, ?)")) {
+                    + " (hash, player, rights, expires) VALUES (?, ?, ?, ?)")) {
                 ps.setString(1, hash(raw));
-                ps.setString(2, player.toString());
-                ps.setInt(3, admin ? 1 : 0);
-                ps.setLong(4, expires);
+                ps.setString(2, s.player().toString());
+                ps.setInt(3, s.rights());
+                ps.setLong(4, s.expires());
                 return ps.executeUpdate();
             }
         }, n -> true);

@@ -166,6 +166,7 @@ final class WebApi {
         out.put("id", s.player().toString());
         out.put("balance", money(a.map(Account::balance).orElse(Money.ZERO)));
         out.put("admin", s.admin());
+        out.put("market", s.market());
         out.put("currency", plugin.accounts().currency().name());
         JobService jobs = plugin.jobs();
         List<Map<String, Object>> jobList = new ArrayList<>();
@@ -275,7 +276,7 @@ final class WebApi {
         if (!key.matches("[a-z0-9_:.\\-]{1,64}")) {
             return Map.of("days", List.of());
         }
-        PriceHistory h = new PriceHistory(economy(), java.time.ZoneId.systemDefault(), plugin.auctions() != null);
+        PriceHistory h = new PriceHistory(economy(), java.time.ZoneId.systemDefault());
         List<Map<String, Object>> days = new ArrayList<>();
         for (PriceHistory.Point p : h.history(key, 30, 1)) {
             days.add(Map.of("from", p.from().toString(), "sold", p.sold(),

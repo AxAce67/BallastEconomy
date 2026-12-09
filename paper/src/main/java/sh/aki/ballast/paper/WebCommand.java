@@ -48,7 +48,8 @@ final class WebCommand {
         String base = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         boolean admin = p.hasPermission("ballast.admin");
         plugin.accounts().async(() -> {
-            String token = plugin.webStore().issue(p.getUniqueId(), admin, Web.TOKEN_MILLIS);
+            String token = plugin.webStore().issue(p.getUniqueId(), admin,
+                    p.hasPermission("ballast.market"), Web.TOKEN_MILLIS);
             plugin.messages().send(p, "web.link", Placeholder.styling("open",
                     ClickEvent.openUrl(base + "/login?t=" + token)));
         }, () -> plugin.messages().send(p, "error"));

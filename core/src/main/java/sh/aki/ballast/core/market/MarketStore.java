@@ -111,14 +111,31 @@ public final class MarketStore {
 
     /**
      * Lists something from the seller's mailbox: takes it out and lists it in one go, so it can't be both claimed
-     * in game and listed. INVALID: no such unclaimed mail of theirs. NOT_ENOUGH: can't pay the listing fee.
+     * in game and listed. INVALID: no such unclaimed mail of theirs, or (with id {@link #LIMIT}) they already have
+     * {@code max} listings. NOT_ENOUGH: can't pay the listing fee.
      */
     public Listed listFromMail(long mailId, UUID seller, String key, String name, int amount, Money price, Money fee,
-            long expires, String server) throws SQLException {
+            long expires, String server, int max) throws SQLException {
         if (amount < 1 || price.amount() < 1) {
             return new Listed(Status.INVALID, 0);
         }
         return store.transaction(tx -> {
+            // Lock the seller's account row first, so two listings at once are counted one after the other.
+            try (PreparedStatement p = tx.connection().prepareStatement(
+                    "UPDATE " + accounts + " SET balance = balance WHERE id = ?")) {
+                p.setString(1, seller.toString());
+                p.executeUpdate();
+            }
+            try (PreparedStatement p = tx.connection().prepareStatement(
+                    "SELECT COUNT(*) FROM " + listings + " WHERE seller = ? AND status = 'ACTIVE'")) {
+                p.setString(1, seller.toString());
+                try (ResultSet r = p.executeQuery()) {
+                    r.next();
+                    if (r.getInt(1) >= max) {
+                        return new Listed(Status.INVALID, LIMIT);
+                    }
+                }
+            }
             String item = null;
             try (PreparedStatement p = tx.connection().prepareStatement(
                     "SELECT item FROM " + mail + " WHERE id = ? AND player = ? AND claimed = 0")) {
@@ -198,6 +215,9 @@ public final class MarketStore {
             return new Bought(Status.OK, l);
         }, b -> b.status() == Status.OK);
     }
+
+    /** The id given with INVALID when a seller has as many listings as they may. */
+    public static final long LIMIT = -1;
 
     /** An active listing, or null. */
     public Listing listing(long id) throws SQLException {

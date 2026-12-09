@@ -154,7 +154,7 @@ tuning:
     min: 0.5
     max: 3
     price-target: 0.0
-    # How strongly: 2 means prices 1% too high call for fees 2% higher.
+    # How strongly: 2 means prices 1% too high over a week call for fees 2% higher over the next week.
     gain: 2
     # Sales a week the index must rest on before fees move.
     min-sales: 30

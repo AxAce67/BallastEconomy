@@ -164,7 +164,8 @@ final class Market {
                 m.get(player, "market.buy.seller", Placeholder.unparsed("player", String.valueOf(l.sellerName()))));
         plugin.dialogs().confirm(player, m.get(player, "market.buy.title"), item, lines,
                 m.get(player, "market.buy.confirm"), m.get(player, "cancel"), () -> a.async(() -> {
-                    MarketStore.Bought r = store.buy(l.id(), player.getUniqueId(), salesFee());
+                    double share = salesFee();
+                    MarketStore.Bought r = store.buy(l.id(), player.getUniqueId(), share);
                     switch (r.status()) {
                         case OK -> {
                             a.refresh(player.getUniqueId());
@@ -173,7 +174,7 @@ final class Market {
                                     Placeholder.unparsed("count", Integer.toString(l.amount())));
                             Player seller = Bukkit.getPlayer(l.seller());
                             if (seller != null) {
-                                long fee = (long) Math.floor(l.price().amount() * salesFee());
+                                long fee = (long) Math.floor(l.price().amount() * share);
                                 m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
                                         Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
                             }
@@ -208,7 +209,8 @@ final class Market {
         if (l == null) {
             return Status.NO_ACCOUNT;
         }
-        MarketStore.Bought r = store.buy(id, buyer, salesFee());
+        double share = salesFee();
+        MarketStore.Bought r = store.buy(id, buyer, share);
         if (r.status() != Status.OK) {
             return r.status();
         }
@@ -218,7 +220,7 @@ final class Market {
         Messages m = plugin.messages();
         Player seller = Bukkit.getPlayer(l.seller());
         if (seller != null) {
-            long fee = (long) Math.floor(l.price().amount() * salesFee());
+            long fee = (long) Math.floor(l.price().amount() * share);
             m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
                     Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
         }
@@ -243,9 +245,6 @@ final class Market {
             return "price";
         }
         Settings s = settings;
-        if (store.count(seller) >= s.maxListings()) {
-            return "limit";
-        }
         Mail mail = store.mail(seller, 1000).stream().filter(x -> x.id() == mailId).findFirst().orElse(null);
         if (mail == null) {
             return "gone";
@@ -257,7 +256,10 @@ final class Market {
         }
         long expires = System.currentTimeMillis() + s.days() * 86_400_000L;
         MarketStore.Listed r = store.listFromMail(mailId, seller, Items.key(item), Items.name(item), item.getAmount(),
-                Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName());
+                Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName(), s.maxListings());
+        if (r.status() == Status.INVALID && r.id() == MarketStore.LIMIT) {
+            return "limit";
+        }
         if (r.status() == Status.OK) {
             plugin.accounts().refresh(seller);
             return "ok";

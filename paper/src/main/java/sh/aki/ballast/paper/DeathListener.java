@@ -30,17 +30,22 @@ final class DeathListener implements Listener {
     }
 
     private final BallastPlugin plugin;
-    private final Settings settings;
+    private volatile Settings settings;
 
     DeathListener(BallastPlugin plugin, Settings settings) {
         this.plugin = plugin;
         this.settings = settings;
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    void settings(Settings s) {
+        this.settings = s;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
-        if (p.hasPermission("ballast.death.keep")) {
+        Settings settings = this.settings;
+        if (settings.share() <= 0 || p.hasPermission("ballast.death.keep")) {
             return;
         }
         UUID id = p.getUniqueId();

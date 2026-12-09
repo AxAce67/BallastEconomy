@@ -86,7 +86,9 @@ public final class PriceIndex {
         }
         double value;
         if (weekAgo == null) {
-            value = 100;
+            // The first week, or after a gap: carry on from the last value kept rather than starting again at 100.
+            Point last = before(day);
+            value = last == null ? 100 : last.value();
         } else if (items < MIN_ITEMS || cost0 <= 0) {
             value = weekAgo.value();
         } else {
@@ -109,6 +111,17 @@ public final class PriceIndex {
     public Point get(long day) throws SQLException {
         try (Connection c = store.connection(); PreparedStatement ps = c.prepareStatement(
                 "SELECT day, v, items, sales FROM " + table + " WHERE day = ?")) {
+            ps.setLong(1, day);
+            try (ResultSet r = ps.executeQuery()) {
+                return r.next() ? new Point(r.getLong(1), r.getDouble(2), r.getInt(3), r.getLong(4)) : null;
+            }
+        }
+    }
+
+    /** The latest value kept before {@code day}, or null. */
+    private Point before(long day) throws SQLException {
+        try (Connection c = store.connection(); PreparedStatement ps = c.prepareStatement(
+                "SELECT day, v, items, sales FROM " + table + " WHERE day < ? ORDER BY day DESC LIMIT 1")) {
             ps.setLong(1, day);
             try (ResultSet r = ps.executeQuery()) {
                 return r.next() ? new Point(r.getLong(1), r.getDouble(2), r.getInt(3), r.getLong(4)) : null;

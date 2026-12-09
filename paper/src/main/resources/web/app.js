@@ -163,8 +163,10 @@ async function history() {
 }
 
 async function market(state = { q: '', sort: 'newest', page: 0 }, note) {
+  const trade = me.market;
   const [data, mine, mail] = await Promise.all([
-    api(`market?q=${encodeURIComponent(state.q)}&sort=${state.sort}&page=${state.page}`), api('market/mine'), api('mail')]);
+    api(`market?q=${encodeURIComponent(state.q)}&sort=${state.sort}&page=${state.page}`),
+    trade ? api('market/mine') : [], trade ? api('mail') : []]);
   const again = (n) => market(state, n);
   const act = async (path, ask) => {
     if (ask && !confirm(ask)) return;
@@ -187,19 +189,19 @@ async function market(state = { q: '', sort: 'newest', page: 0 }, note) {
       data.listings.map(l => h('tr', { class: 'clickable', onclick: () => prices(chart, l) },
         h('td', {}, l.name), h('td', { class: 'num' }, l.amount), h('td', { class: 'num' }, l.price.text),
         h('td', { class: 'num' }, l.unit.text), h('td', {}, l.seller),
-        h('td', { class: 'num' }, l.seller === me.name ? null : h('button', { class: 'btn ghost',
+        h('td', { class: 'num' }, !trade || l.seller === me.name ? null : h('button', { class: 'btn ghost',
           onclick: stop(() => act('market/buy?id=' + l.id, T.buyAsk(l.name + ' ×' + l.amount, l.price.text))) }, T.buy))))),
     h('div', { class: 'row' },
       state.page > 0 ? h('button', { class: 'btn ghost', onclick: () => market({ ...state, page: state.page - 1 }) }, '←') : null,
       data.more ? h('button', { class: 'btn ghost', onclick: () => market({ ...state, page: state.page + 1 }) }, T.more) : null),
     chart,
-    h('h2', {}, T.mine),
-    table([T.item, { text: T.count, num: true }, { text: T.price, num: true }, T.expires, ''], mine.map(l => h('tr', {},
+    trade ? h('h2', {}, T.mine) : null,
+    !trade ? null : table([T.item, { text: T.count, num: true }, { text: T.price, num: true }, T.expires, ''], mine.map(l => h('tr', {},
       h('td', {}, l.name), h('td', { class: 'num' }, l.amount), h('td', { class: 'num' }, l.price.text), h('td', {}, date(l.expires)),
       h('td', { class: 'num' }, h('button', { class: 'btn ghost', onclick: () => act('market/cancel?id=' + l.id, T.takeDownAsk) }, T.takeDown))))),
-    h('h2', {}, T.mailbox),
-    h('p', { class: 'sub' }, T.mailHint),
-    table([T.item, T.when, ''], mail.map(x => {
+    trade ? h('h2', {}, T.mailbox) : null,
+    trade ? h('p', { class: 'sub' }, T.mailHint) : null,
+    !trade ? null : table([T.item, T.when, ''], mail.map(x => {
       const price = h('input', { type: 'number', min: '1', step: '1', placeholder: T.sellPrice, class: 'price' });
       return h('tr', {}, h('td', {}, x.note), h('td', {}, date(x.created)),
         h('td', { class: 'num' }, h('div', { class: 'row tight' }, price, h('button', { class: 'btn',

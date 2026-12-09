@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "tuning", "tuning_log", "tuning_versions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "price_index", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -703,6 +703,73 @@ abstract class StoreContract {
         var weeks = history.history("diamond", 1, 7);
         assertEquals(7, weeks.getFirst().sold());
         assertEquals(1400, weeks.getFirst().money());
+    }
+
+    @Test
+    void thingsInTheMailboxCanBeListedOnce() throws Exception {
+        var market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        long id = market.list(alice, "GEM", "diamond", "Diamond", 2, Money.of(100), Money.ZERO,
+                clock.get() + 1_000_000, "t").id();
+        assertEquals(Status.OK, market.buy(id, bob, 0).status());
+        long mail = market.mail(bob, 10).getFirst().id();
+        // Someone else's mail, or a fee they can't pay, changes nothing.
+        assertEquals(Status.INVALID, market.listFromMail(mail, alice, "diamond", "Diamond", 2, Money.of(150),
+                Money.ZERO, clock.get() + 1_000_000, "t").status());
+        assertEquals(Status.NOT_ENOUGH, market.listFromMail(mail, bob, "diamond", "Diamond", 2, Money.of(150),
+                Money.of(5_000), clock.get() + 1_000_000, "t").status());
+        assertEquals(1, market.mailCount(bob));
+        var listed = market.listFromMail(mail, bob, "diamond", "Diamond", 2, Money.of(150), Money.of(3),
+                clock.get() + 1_000_000, "t");
+        assertEquals(Status.OK, listed.status());
+        assertEquals(0, market.mailCount(bob));
+        assertEquals(Money.of(897), store.account(bob).orElseThrow().balance());
+        assertEquals("GEM", market.listing(listed.id()).item());
+        assertEquals(Status.INVALID, market.listFromMail(mail, bob, "diamond", "Diamond", 2, Money.of(150),
+                Money.ZERO, clock.get() + 1_000_000, "t").status());
+    }
+
+    @Test
+    void thePriceIndexFollowsWhatSold() throws Exception {
+        var market = new sh.aki.ballast.core.market.MarketStore(store);
+        market.migrate();
+        new sh.aki.ballast.core.market.AuctionStore(store, market).migrate();
+        var index = new sh.aki.ballast.core.market.PriceIndex(store, java.time.ZoneOffset.UTC);
+        index.migrate();
+        store.open(alice, "Alice", Money.of(1_000_000));
+        store.open(bob, "Bob", Money.of(1_000_000));
+        long day = 86_400_000L;
+        // Three things at 10 each in the first week, 11 in the second; a fourth sold only once doesn't count.
+        for (String key : List.of("a", "b", "c")) {
+            sell(market, key, 10, 4, 101 * day);
+            sell(market, key, 11, 4, 110 * day);
+        }
+        sell(market, "d", 500, 1, 110 * day);
+        for (long d = 100; d <= 113; d++) {
+            index.update(d);
+        }
+        assertEquals(100, index.get(106).value(), 1e-9);
+        var now = index.get(113);
+        assertEquals(110, now.value(), 1e-6);
+        assertEquals(3, now.items());
+        assertEquals(12, now.sales());
+        // Worked out once; later sales don't change a day already kept.
+        sell(market, "a", 50, 4, 112 * day);
+        assertEquals(110, index.update(113).value(), 1e-6);
+        assertEquals(14, index.recent(100).size());
+        assertEquals(113, index.recent(1).getFirst().day());
+        // Too few things in common: the value stays.
+        assertEquals(110, index.update(120).value(), 1e-6);
+    }
+
+    private void sell(sh.aki.ballast.core.market.MarketStore market, String key, long unit, int amount, long at)
+            throws Exception {
+        clock.set(at);
+        long id = market.list(alice, "X", key, key, amount, Money.of(unit * amount), Money.ZERO, at + 1_000_000, "t")
+                .id();
+        assertEquals(Status.OK, market.buy(id, bob, 0).status());
     }
 
     @Test

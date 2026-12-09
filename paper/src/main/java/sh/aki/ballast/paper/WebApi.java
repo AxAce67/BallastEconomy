@@ -12,6 +12,7 @@ import sh.aki.ballast.core.Account;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.LedgerEntry;
 import sh.aki.ballast.core.Money;
+import sh.aki.ballast.core.Status;
 import sh.aki.ballast.core.jobs.Job;
 import sh.aki.ballast.core.jobs.Membership;
 import sh.aki.ballast.core.jobs.Quest;
@@ -72,11 +73,68 @@ final class WebApi {
             case "land" -> Answer.ok(land(s.player()));
             case "top" -> Answer.ok(top());
             case "admin" -> Answer.ok(admin(lang(q)));
+            case "mail" -> Answer.ok(mail(s.player()));
+            case "market/mine" -> Answer.ok(mine(s.player()));
             default -> Answer.missing();
         };
     }
 
-    Answer post(WebStore.Session s, String route, Map<String, String> q) throws SQLException {
+    private static long number(Map<String, String> q, String name) {
+        try {
+            return Long.parseLong(q.getOrDefault(name, ""));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private Answer marketPost(WebStore.Session s, String route, Map<String, String> q) throws Exception {
+        Market m = plugin.market();
+        if (m == null) {
+            return Answer.missing();
+        }
+        return switch (route) {
+            case "market/buy" -> {
+                Status r = m.buyFromWeb(s.player(), number(q, "id"));
+                yield Answer.ok(Map.of("result", switch (r) {
+                    case OK -> "ok";
+                    case NOT_ENOUGH -> "money";
+                    case INVALID -> "own";
+                    default -> "gone";
+                }));
+            }
+            case "market/cancel" -> Answer.ok(Map.of("result", m.cancelFromWeb(s.player(), number(q, "id")) ? "ok" : "gone"));
+            case "market/sell" -> Answer.ok(Map.of("result", m.listFromWeb(s.player(), number(q, "mail"), number(q, "price"))));
+            default -> Answer.missing();
+        };
+    }
+
+    private List<Map<String, Object>> mail(java.util.UUID player) throws SQLException {
+        Market m = plugin.market();
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (m != null) {
+            for (var x : m.store().mail(player, 100)) {
+                out.add(Map.of("id", x.id(), "note", x.note(), "created", x.created()));
+            }
+        }
+        return out;
+    }
+
+    private List<Map<String, Object>> mine(java.util.UUID player) throws SQLException {
+        Market m = plugin.market();
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (m != null) {
+            for (var l : m.store().mine(player)) {
+                out.add(Map.of("id", l.id(), "name", l.name(), "amount", l.amount(), "price", money(l.price()),
+                        "expires", l.expires(), "key", l.key()));
+            }
+        }
+        return out;
+    }
+
+    Answer post(WebStore.Session s, String route, Map<String, String> q) throws Exception {
+        if (route.startsWith("market/")) {
+            return marketPost(s, route, q);
+        }
         Tuning t = plugin.tuning();
         if (t == null || !route.startsWith("admin/")) {
             return Answer.missing();
@@ -217,7 +275,7 @@ final class WebApi {
         if (!key.matches("[a-z0-9_:.\\-]{1,64}")) {
             return Map.of("days", List.of());
         }
-        PriceHistory h = new PriceHistory(economy(), java.time.ZoneId.systemDefault());
+        PriceHistory h = new PriceHistory(economy(), java.time.ZoneId.systemDefault(), plugin.auctions() != null);
         List<Map<String, Object>> days = new ArrayList<>();
         for (PriceHistory.Point p : h.history(key, 30, 1)) {
             days.add(Map.of("from", p.from().toString(), "sold", p.sold(),
@@ -290,12 +348,30 @@ final class WebApi {
             List<Map<String, Object>> readings = new ArrayList<>();
             for (Reading r : t.readings(t.settingsNow())) {
                 Knob k = knobs.getOrDefault(r.key(), Knob.fresh(r.key()));
-                readings.add(Map.of("key", r.key(), "label", label(r.key(), lang), "value", k.value(),
-                        "mode", k.mode().name(), "measured", r.measured(), "target", r.target(),
-                        "minutes", r.minutes(), "enough", r.enough(),
-                        "drift", r.enough() ? r.desired() / k.value() - 1 : 0, "money", r.key().equals("land")));
+                Map<String, Object> x = new LinkedHashMap<>();
+                x.put("key", r.key());
+                x.put("label", label(r.key(), lang));
+                x.put("value", k.value());
+                x.put("mode", k.mode().name());
+                x.put("measured", Double.isFinite(r.measured()) ? r.measured() : 0);
+                x.put("target", Double.isFinite(r.target()) ? r.target() : 0);
+                x.put("minutes", r.minutes());
+                x.put("enough", r.enough());
+                x.put("drift", r.enough() ? r.desired() / k.value() - 1 : 0);
+                x.put("money", r.key().equals("land"));
+                x.put("prices", r.key().equals("fees"));
+                readings.add(x);
             }
             out.put("readings", readings);
+            var index = plugin.priceIndex();
+            List<Map<String, Object>> points = new ArrayList<>();
+            if (index != null) {
+                for (var p : index.recent(60)) {
+                    points.add(Map.of("day", java.time.LocalDate.ofEpochDay(p.day()).toString(), "value", p.value(),
+                            "items", p.items(), "sales", p.sales()));
+                }
+            }
+            out.put("index", points);
             out.put("windowDays", t.settingsNow().windowDays());
             out.put("minMinutes", t.settingsNow().minMinutes());
             List<Map<String, Object>> log = new ArrayList<>();
@@ -322,11 +398,7 @@ final class WebApi {
     }
 
     private String label(String key, String lang) {
-        Messages m = plugin.messages();
-        if (key.startsWith("job.") && plugin.jobs() != null) {
-            return plugin.jobs().job(key.substring(4)).map(j -> m.raw(lang, "tune.job").replace("<job>", j.name(lang)))
-                    .orElse(key);
-        }
-        return key.equals("land") ? m.raw(lang, "tune.land") : key;
+        Tuning t = plugin.tuning();
+        return t == null ? key : t.label(lang, key);
     }
 }

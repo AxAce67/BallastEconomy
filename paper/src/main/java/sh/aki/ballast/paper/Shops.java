@@ -262,7 +262,7 @@ final class Shops {
         List<ItemStack> moved = take(from, item, total);
         UUID id = player.getUniqueId();
         a.async(() -> {
-            Status s = store.pay(shop, id, times, settings.salesFee());
+            Status s = store.pay(shop, id, times, plugin.fee(settings.salesFee()));
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (s != Status.OK) {
                     put(from, moved, chest.getLocation());

@@ -110,6 +110,62 @@ public final class MarketStore {
     }
 
     /**
+     * Lists something from the seller's mailbox: takes it out and lists it in one go, so it can't be both claimed
+     * in game and listed. INVALID: no such unclaimed mail of theirs. NOT_ENOUGH: can't pay the listing fee.
+     */
+    public Listed listFromMail(long mailId, UUID seller, String key, String name, int amount, Money price, Money fee,
+            long expires, String server) throws SQLException {
+        if (amount < 1 || price.amount() < 1) {
+            return new Listed(Status.INVALID, 0);
+        }
+        return store.transaction(tx -> {
+            String item = null;
+            try (PreparedStatement p = tx.connection().prepareStatement(
+                    "SELECT item FROM " + mail + " WHERE id = ? AND player = ? AND claimed = 0")) {
+                p.setLong(1, mailId);
+                p.setString(2, seller.toString());
+                try (ResultSet r = p.executeQuery()) {
+                    if (r.next()) {
+                        item = r.getString(1);
+                    }
+                }
+            }
+            try (PreparedStatement p = tx.connection().prepareStatement(
+                    "UPDATE " + mail + " SET claimed = 1 WHERE id = ? AND player = ? AND claimed = 0")) {
+                p.setLong(1, mailId);
+                p.setString(2, seller.toString());
+                if (item == null || p.executeUpdate() != 1) {
+                    return new Listed(Status.INVALID, 0);
+                }
+            }
+            if (fee.amount() > 0) {
+                Status s = tx.withdraw(seller, fee, Reason.FEE, "listing");
+                if (s != Status.OK) {
+                    return new Listed(s, 0);
+                }
+            }
+            try (PreparedStatement p = tx.connection().prepareStatement("INSERT INTO " + listings
+                    + " (seller, item, item_key, item_name, amount, price, created, expires, status, server)"
+                    + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)", Statement.RETURN_GENERATED_KEYS)) {
+                p.setString(1, seller.toString());
+                p.setString(2, item);
+                p.setString(3, key.toLowerCase(Locale.ROOT));
+                p.setString(4, cut(name, 128));
+                p.setInt(5, amount);
+                p.setLong(6, price.amount());
+                p.setLong(7, store.now());
+                p.setLong(8, expires);
+                p.setString(9, server);
+                p.executeUpdate();
+                try (ResultSet r = p.getGeneratedKeys()) {
+                    r.next();
+                    return new Listed(Status.OK, r.getLong(1));
+                }
+            }
+        }, l -> l.status() == Status.OK);
+    }
+
+    /**
      * Buys a listing: the buyer pays the price, the seller gets it less the sales fee, and the item goes to the
      * buyer's mailbox. NO_ACCOUNT means the listing is gone (sold, cancelled or expired); INVALID that it is the
      * buyer's own.
@@ -141,6 +197,13 @@ public final class MarketStore {
             addMail(tx.connection(), buyer, l.item(), note);
             return new Bought(Status.OK, l);
         }, b -> b.status() == Status.OK);
+    }
+
+    /** An active listing, or null. */
+    public Listing listing(long id) throws SQLException {
+        try (Connection c = store.connection()) {
+            return find(c, id);
+        }
     }
 
     /** Takes a listing down and sends the item back to the seller's mailbox. */

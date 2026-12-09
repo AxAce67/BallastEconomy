@@ -24,7 +24,8 @@ final class PriceMenu {
 
     PriceMenu(BallastPlugin plugin) {
         this.plugin = plugin;
-        this.history = new PriceHistory(plugin.accounts().store(), java.time.ZoneId.systemDefault());
+        this.history = new PriceHistory(plugin.accounts().store(), java.time.ZoneId.systemDefault(),
+                plugin.auctions() != null);
     }
 
     void open(Player p, ItemStack item, boolean weeks) {

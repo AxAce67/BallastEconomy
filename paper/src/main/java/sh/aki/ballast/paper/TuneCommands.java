@@ -50,6 +50,7 @@ final class TuneCommands {
                             if (t != null) {
                                 t.knobs().keySet().forEach(b::suggest);
                                 b.suggest(Tuner.LAND);
+                                b.suggest(Tuner.FEES);
                                 if (plugin.jobs() != null) {
                                     plugin.jobs().jobs().forEach(j -> b.suggest(Tuner.jobKey(j.id())));
                                 }
@@ -120,6 +121,17 @@ final class TuneCommands {
                 String what = label(s, r.key());
                 String mode = plugin.messages().raw(plugin.messages().language(s), "tune.mode."
                         + k.mode().name().toLowerCase(Locale.ROOT));
+                if (r.key().equals(Tuner.FEES)) {
+                    msg(s, !r.enough() ? "tune.status.fees-little" : "tune.status.fees",
+                            Placeholder.unparsed("what", what), Placeholder.unparsed("value", fmt(k.value())),
+                            Placeholder.unparsed("mode", mode),
+                            Placeholder.unparsed("prices", String.format(Locale.ROOT, "%+.1f%%", r.measured())),
+                            Placeholder.unparsed("target", String.format(Locale.ROOT, "%+.1f%%", r.target())),
+                            Placeholder.unparsed("sales", Long.toString(r.minutes())),
+                            Placeholder.unparsed("need", Long.toString(settings.minSales())),
+                            Placeholder.unparsed("drift", r.enough() ? Tuning.percent(r.desired() / k.value() - 1) : ""));
+                    continue;
+                }
                 boolean money = r.key().equals(Tuner.LAND);
                 String measured = money ? plugin.accounts().currency().format(r.measured())
                         : String.format(Locale.ROOT, "%,.0f pt", r.measured());

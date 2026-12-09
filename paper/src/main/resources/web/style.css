@@ -60,3 +60,8 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .signin { max-width: 440px; margin: 80px auto; text-align: center; }
 .signin code { background: var(--soft); padding: 2px 6px; border-radius: 4px; }
 @media (max-width: 640px) { .who .name { display: none; } .big { font-size: 32px; } }
+.chart .trend { fill: none; stroke: var(--accent); stroke-width: 2; }
+.chart circle { fill: var(--accent); }
+.chart .base { stroke: var(--line); stroke-dasharray: 4 4; }
+.row.tight { margin: 0; justify-content: flex-end; flex-wrap: nowrap; }
+input.price { width: 110px; }

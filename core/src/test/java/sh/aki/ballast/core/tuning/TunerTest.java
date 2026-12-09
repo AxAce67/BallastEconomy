@@ -68,4 +68,18 @@ class TunerTest {
                 "job.farmer", new Knob("job.farmer", 1.0, Mode.AUTO, 0));
         assertTrue(tuner.plan(r, close).settled());
     }
+
+    @Test
+    void feesFollowPrices() {
+        Reading up = Tuner.fees(1.0, 0.05, 0.01, 2, 100, 30);
+        assertEquals(1.08, up.desired(), 1e-9);
+        assertEquals(5.0, up.measured(), 1e-9);
+        assertEquals(0.92, Tuner.fees(1.0, -0.03, 0.01, 2, 100, 30).desired(), 1e-9);
+        assertTrue(!Tuner.fees(1.0, 0.05, 0.01, 2, 10, 30).enough());
+        assertTrue(!Tuner.fees(1.0, Double.NaN, 0.01, 2, 100, 30).enough());
+        Tuner t = new Tuner(rules, rules, new Rules(0.05, 0.02, 0.15, 0.5, 3), 300);
+        var plan = t.plan(List.of(up), Map.of("fees", new Knob("fees", 1.0, Mode.AUTO, 0)));
+        assertEquals(1.05, plan.changes().getFirst().after(), 1e-9);
+        assertTrue(plan.changes().getFirst().reason().startsWith("prices=5.00;"));
+    }
 }

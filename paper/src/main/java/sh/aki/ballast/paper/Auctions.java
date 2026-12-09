@@ -65,7 +65,7 @@ final class Auctions {
                     .step(1f).initial((float) shown.getAmount()).labelFormat("%s: %s").build());
         }
         List<Component> lines = List.of(m.get(player, "auction.start.hint",
-                Placeholder.unparsed("sales", Market.percent(plugin.market().settings().salesFee()))));
+                Placeholder.unparsed("sales", Market.percent(plugin.market().salesFee()))));
         plugin.dialogs().form(player, m.get(player, "auction.start.title"), shown, lines, inputs,
                 m.get(player, "auction.start.confirm"), m.get(player, "cancel"), r -> {
                     long price = Market.parseMoney(r.getText("price"));
@@ -282,7 +282,7 @@ final class Auctions {
     void settle() throws java.sql.SQLException {
         Messages m = plugin.messages();
         Accounts acc = plugin.accounts();
-        double fee = plugin.market().settings().salesFee();
+        double fee = plugin.market().salesFee();
         for (Auction a : store.settle(fee, 100)) {
             String what = a.name() + " ×" + a.amount();
             Player seller = Bukkit.getPlayer(a.seller());

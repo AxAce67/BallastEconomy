@@ -22,6 +22,8 @@ public enum Reason {
     FEE,
     /** An admin giving, taking or setting money. */
     ADMIN,
+    /** Lost on dying. */
+    DEATH,
     /** Another plugin, through Vault. */
     PLUGIN
 }

@@ -29,6 +29,7 @@ public final class BallastPlugin extends JavaPlugin {
     private HikariDataSource database;
     private volatile JobService jobs;
     private volatile Market market;
+    private volatile sh.aki.ballast.core.market.PriceIndex priceIndex;
     private volatile Shops shops;
     private volatile Land land;
     private volatile Tuning tuning;
@@ -96,6 +97,21 @@ public final class BallastPlugin extends JavaPlugin {
                         }
                     });
                 }
+                priceIndex = new sh.aki.ballast.core.market.PriceIndex(store, java.time.ZoneId.systemDefault(),
+                        settings.auctionsEnabled());
+                priceIndex.migrate();
+                Runnable index = () -> {
+                    try {
+                        long yesterday = priceIndex.day(System.currentTimeMillis()) - 1;
+                        for (long d = yesterday - 13; d <= yesterday; d++) {
+                            priceIndex.update(d);
+                        }
+                    } catch (java.sql.SQLException e) {
+                        throw new IllegalStateException("Could not work out the price index", e);
+                    }
+                };
+                accounts.async(index::run, () -> { });
+                accounts.every(3_600_000, index);
             }
             if (settings.landEnabled()) {
                 LandStore landStore = new LandStore(store);
@@ -202,6 +218,10 @@ public final class BallastPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
         getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
+        DeathListener.Settings death = DeathListener.Settings.of(getConfig());
+        if (death.share() > 0) {
+            getServer().getPluginManager().registerEvents(new DeathListener(this, death), this);
+        }
         // After /reload or a late load, players already here need their accounts too.
         for (Player p : Bukkit.getOnlinePlayers()) {
             accounts.async(() -> {
@@ -395,6 +415,10 @@ public final class BallastPlugin extends JavaPlugin {
     }
 
     /** Null when the market is off. */
+    sh.aki.ballast.core.market.PriceIndex priceIndex() {
+        return priceIndex;
+    }
+
     Market market() {
         return market;
     }
@@ -417,6 +441,15 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when jobs or quests are off. */
     Quests quests() {
         return quests;
+    }
+
+    /**
+     * A fee share as it is now: the configured share times the tuned fee multiplier, at most 90%. Any thread.
+     */
+    double fee(double configured) {
+        Tuning t = tuning;
+        double x = t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.FEES);
+        return Math.min(0.9, configured * x);
     }
 
     /** Null when tuning is off. */

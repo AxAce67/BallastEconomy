@@ -49,7 +49,7 @@ final class LandDeals {
         plugin.accounts().async(() -> {
             trade().offer(c.id(), Money.of(price));
             m().send(p, "land.sale.offered", Placeholder.unparsed("price", money(price)),
-                    Placeholder.unparsed("fee", money((long) Math.floor(price * land.settings().saleFee()))));
+                    Placeholder.unparsed("fee", money((long) Math.floor(price * plugin.fee(land.settings().saleFee())))));
         }, () -> m().send(p, "error"));
     }
 
@@ -113,7 +113,7 @@ final class LandDeals {
                         m().get(p, "land.buy.tax", Placeholder.unparsed("tax", money(tax))));
                 plugin.dialogs().confirm(p, m().get(p, "land.sale.buy-title"), null, lines,
                         m().get(p, "land.buy.confirm"), m().get(p, "cancel"), () -> plugin.accounts().async(() -> {
-                            Status s = trade().buy(c, p.getUniqueId(), price, land.settings().saleFee(),
+                            Status s = trade().buy(c, p.getUniqueId(), price, plugin.fee(land.settings().saleFee()),
                                     land.settings().maxClaims());
                             Claim fresh = s == Status.OK ? land.store().get(c.id()) : null;
                             Bukkit.getScheduler().runTask(plugin, () -> bought(p, c, s, fresh, price));

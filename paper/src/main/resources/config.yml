@@ -148,6 +148,23 @@ tuning:
   land:
     min: 0.5
     max: 3
+  # Fees (market, auctions, buy orders, shops, land sales) follow the price index: when prices rise faster than
+  # price-target a week, fees go up and take more money out of the economy; slower, they come down.
+  fees:
+    min: 0.5
+    max: 3
+    price-target: 0.0
+    # How strongly: 2 means prices 1% too high call for fees 2% higher.
+    gain: 2
+    # Sales a week the index must rest on before fees move.
+    min-sales: 30
+
+# Money lost on dying, destroyed rather than dropped. 0 turns it off. Players with ballast.death.keep lose nothing.
+death:
+  # Share of the balance (0.05 = 5%).
+  lose: 0
+  # Most lost at once; 0 for no limit.
+  max: 0
 
 # Daily and weekly quests (/jobs quests), made from each player's jobs. "hours" is how long a quest takes with
 # steady work; "bonus-hours" is the reward, in hours of the hourly income.

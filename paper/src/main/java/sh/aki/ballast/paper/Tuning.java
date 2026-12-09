@@ -27,7 +27,12 @@ import sh.aki.ballast.core.tuning.TuningStore;
  */
 final class Tuning {
 
-    record Settings(int windowDays, long minMinutes, Tuner tuner) {
+    /**
+     * @param priceTarget how much prices may rise a week (0.01 = 1%) before fees go up
+     * @param feeGain how strongly fees follow the difference
+     * @param minSales sales the price index must rest on before fees move
+     */
+    record Settings(int windowDays, long minMinutes, Tuner tuner, double priceTarget, double feeGain, long minSales) {
     }
 
     private final BallastPlugin plugin;
@@ -152,6 +157,12 @@ final class Tuning {
                         .replace("<target>", String.format(Locale.ROOT, "%,.0f", Double.parseDouble(f.get("target"))))
                         .replace("<minutes>", f.get("minutes")));
             }
+            if (f.containsKey("prices")) {
+                out.add(m.raw(lang, "tune.reason.prices")
+                        .replace("<prices>", String.format(Locale.ROOT, "%+.1f%%", Double.parseDouble(f.get("prices"))))
+                        .replace("<target>", String.format(Locale.ROOT, "%+.1f%%", Double.parseDouble(f.get("ptarget"))))
+                        .replace("<sales>", f.get("sales")));
+            }
             if (f.containsKey("rollback")) {
                 out.add(m.raw(lang, "tune.reason.rollback").replace("<version>", f.get("rollback")));
             }
@@ -169,12 +180,18 @@ final class Tuning {
     /** A job's name or "land", in the reader's language. */
     String label(org.bukkit.command.CommandSender p, String key) {
         Messages m = plugin.messages();
+        return label(m.language(p), key);
+    }
+
+    /** A key's name in a language. */
+    String label(String lang, String key) {
+        Messages m = plugin.messages();
         if (key.startsWith("job.") && plugin.jobs() != null) {
-            return plugin.jobs().job(key.substring(4)).map(j -> m.raw(m.language(p), "tune.job")
-                    .replace("<job>", j.name(m.language(p)))).orElse(key);
+            return plugin.jobs().job(key.substring(4)).map(j -> m.raw(lang, "tune.job")
+                    .replace("<job>", j.name(lang))).orElse(key);
         }
-        if (key.equals(Tuner.LAND)) {
-            return m.raw(m.language(p), "tune.land");
+        if (key.equals(Tuner.LAND) || key.equals(Tuner.FEES)) {
+            return m.raw(lang, "tune." + key);
         }
         return key;
     }
@@ -217,16 +234,26 @@ final class Tuning {
     }
 
     List<Reading> readings(Settings s) throws SQLException {
+        List<Reading> out = new ArrayList<>();
         JobService jobs = plugin.jobs();
-        if (jobs == null) {
-            return List.of();
+        if (jobs != null) {
+            List<JobStats> stats = jobs.store().stats(s.windowDays());
+            Map<String, Double> planned = new HashMap<>();
+            for (Job j : jobs.jobs()) {
+                planned.put(j.id(), j.pointsPerHour());
+            }
+            out.addAll(s.tuner().read(stats, planned, jobs.hourly()));
         }
-        List<JobStats> stats = jobs.store().stats(s.windowDays());
-        Map<String, Double> planned = new HashMap<>();
-        for (Job j : jobs.jobs()) {
-            planned.put(j.id(), j.pointsPerHour());
+        sh.aki.ballast.core.market.PriceIndex index = plugin.priceIndex();
+        if (index != null) {
+            long yesterday = index.day(System.currentTimeMillis()) - 1;
+            var now = index.get(yesterday);
+            var before = index.get(yesterday - 7);
+            boolean known = now != null && before != null && now.items() > 0 && before.value() > 0;
+            out.add(Tuner.fees(value(Tuner.FEES), known ? now.value() / before.value() - 1 : Double.NaN,
+                    s.priceTarget(), s.feeGain(), now == null ? 0 : now.sales(), s.minSales()));
         }
-        return s.tuner().read(stats, planned, jobs.hourly());
+        return out;
     }
 
     /** Reads the values again here and tells the other servers to. */

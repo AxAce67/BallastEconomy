@@ -24,10 +24,17 @@ public final class PriceHistory {
 
     private final EconomyStore store;
     private final ZoneId zone;
+    private final boolean auctions;
 
     public PriceHistory(EconomyStore store, ZoneId zone) {
+        this(store, zone, true);
+    }
+
+    /** With {@code auctions} false, only market sales count (for servers without the auctions table). */
+    public PriceHistory(EconomyStore store, ZoneId zone, boolean auctions) {
         this.store = store;
         this.zone = zone;
+        this.auctions = auctions;
     }
 
     /** {@code count} stretches of {@code days} days each, oldest first, the last one ending today. */
@@ -41,8 +48,10 @@ public final class PriceHistory {
         try (Connection c = store.connection()) {
             collect(c, "SELECT closed, price, amount FROM " + store.table("listings")
                     + " WHERE item_key = ? AND status = 'SOLD' AND closed >= ?", k, since, first, days, sold, money);
-            collect(c, "SELECT ends, bid, amount FROM " + store.table("auctions")
-                    + " WHERE item_key = ? AND status = 'SOLD' AND ends >= ?", k, since, first, days, sold, money);
+            if (auctions) {
+                collect(c, "SELECT ends, bid, amount FROM " + store.table("auctions")
+                        + " WHERE item_key = ? AND status = 'SOLD' AND ends >= ?", k, since, first, days, sold, money);
+            }
         }
         List<Point> out = new ArrayList<>();
         for (int i = 0; i < count; i++) {

@@ -49,7 +49,17 @@ final class Market {
     }
 
     long listingFee(long price) {
-        return (long) Math.floor(price * settings.listingFee());
+        return (long) Math.floor(price * listingShare());
+    }
+
+    /** The listing fee share as it is now, with tuning. */
+    double listingShare() {
+        return plugin.fee(settings.listingFee());
+    }
+
+    /** The sales fee share as it is now, with tuning; also used by auctions, orders and shops. */
+    double salesFee() {
+        return plugin.fee(settings.salesFee());
     }
 
     // --- Selling ----------------------------------------------------------------------------------------------
@@ -77,8 +87,8 @@ final class Market {
             lines.add(m.get(player, "market.sell.recent", Placeholder.unparsed("amount", a.currency().format(unit))));
         }
         lines.add(m.get(player, "market.sell.fees",
-                Placeholder.unparsed("listing", percent(settings.listingFee())),
-                Placeholder.unparsed("sales", percent(settings.salesFee())),
+                Placeholder.unparsed("listing", percent(listingShare())),
+                Placeholder.unparsed("sales", percent(salesFee())),
                 Placeholder.unparsed("days", Integer.toString(settings.days()))));
         List<DialogInput> inputs = new ArrayList<>();
         String initial = unit > 0 ? Long.toString(Math.max(1, Math.round(unit * shown.getAmount()))) : "";
@@ -154,7 +164,7 @@ final class Market {
                 m.get(player, "market.buy.seller", Placeholder.unparsed("player", String.valueOf(l.sellerName()))));
         plugin.dialogs().confirm(player, m.get(player, "market.buy.title"), item, lines,
                 m.get(player, "market.buy.confirm"), m.get(player, "cancel"), () -> a.async(() -> {
-                    MarketStore.Bought r = store.buy(l.id(), player.getUniqueId(), settings.salesFee());
+                    MarketStore.Bought r = store.buy(l.id(), player.getUniqueId(), salesFee());
                     switch (r.status()) {
                         case OK -> {
                             a.refresh(player.getUniqueId());
@@ -163,7 +173,7 @@ final class Market {
                                     Placeholder.unparsed("count", Integer.toString(l.amount())));
                             Player seller = Bukkit.getPlayer(l.seller());
                             if (seller != null) {
-                                long fee = (long) Math.floor(l.price().amount() * settings.salesFee());
+                                long fee = (long) Math.floor(l.price().amount() * salesFee());
                                 m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
                                         Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
                             }
@@ -188,6 +198,71 @@ final class Market {
                         m.send(player, "market.buy.gone");
                     }
                 }, () -> m.send(player, "error")));
+    }
+
+    // --- From the web (worker or request threads) -----------------------------------------------------------
+
+    /** Buys for a player who may not be here; the item waits in their mailbox. */
+    Status buyFromWeb(UUID buyer, long id) throws java.sql.SQLException {
+        Listing l = store.listing(id);
+        if (l == null) {
+            return Status.NO_ACCOUNT;
+        }
+        MarketStore.Bought r = store.buy(id, buyer, salesFee());
+        if (r.status() != Status.OK) {
+            return r.status();
+        }
+        Accounts a = plugin.accounts();
+        a.refresh(buyer);
+        a.refresh(l.seller());
+        Messages m = plugin.messages();
+        Player seller = Bukkit.getPlayer(l.seller());
+        if (seller != null) {
+            long fee = (long) Math.floor(l.price().amount() * salesFee());
+            m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
+                    Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
+        }
+        Player p = Bukkit.getPlayer(buyer);
+        if (p != null) {
+            m.send(p, "web.market.bought", Placeholder.unparsed("item", l.name() + " ×" + l.amount()));
+        }
+        return Status.OK;
+    }
+
+    /** Takes a player's listing down from the web; the item goes back to their mailbox. */
+    boolean cancelFromWeb(UUID seller, long id) throws java.sql.SQLException {
+        return store.cancel(id, seller);
+    }
+
+    /**
+     * Lists something waiting in the player's mailbox; the item is read on the main thread. Answers "ok", "price",
+     * "limit" (too many listings), "gone" (no such mail) or "money" (can't pay the listing fee).
+     */
+    String listFromWeb(UUID seller, long mailId, long price) throws Exception {
+        if (price < 1) {
+            return "price";
+        }
+        Settings s = settings;
+        if (store.count(seller) >= s.maxListings()) {
+            return "limit";
+        }
+        Mail mail = store.mail(seller, 1000).stream().filter(x -> x.id() == mailId).findFirst().orElse(null);
+        if (mail == null) {
+            return "gone";
+        }
+        ItemStack item = Bukkit.getScheduler().callSyncMethod(plugin, () -> Items.decode(mail.item()))
+                .get(10, java.util.concurrent.TimeUnit.SECONDS);
+        if (item == null || item.getType().isAir()) {
+            return "gone";
+        }
+        long expires = System.currentTimeMillis() + s.days() * 86_400_000L;
+        MarketStore.Listed r = store.listFromMail(mailId, seller, Items.key(item), Items.name(item), item.getAmount(),
+                Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName());
+        if (r.status() == Status.OK) {
+            plugin.accounts().refresh(seller);
+            return "ok";
+        }
+        return r.status() == Status.NOT_ENOUGH ? "money" : "gone";
     }
 
     /** Closes expired listings (from any server) and tells sellers who are here. */

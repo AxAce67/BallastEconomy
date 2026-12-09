@@ -28,9 +28,13 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
                 Math.max(0.01, c.getDouble("tuning.jobs.min", 0.25)), Math.max(0.01, c.getDouble("tuning.jobs.max", 4)));
         sh.aki.ballast.core.tuning.Rules land = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
                 Math.max(0.01, c.getDouble("tuning.land.min", 0.5)), Math.max(0.01, c.getDouble("tuning.land.max", 3)));
+        sh.aki.ballast.core.tuning.Rules fees = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
+                Math.max(0.01, c.getDouble("tuning.fees.min", 0.5)), Math.max(0.01, c.getDouble("tuning.fees.max", 3)));
         long minMinutes = Math.max(1, c.getLong("tuning.min-minutes", 300));
         return new Tuning.Settings(Math.max(1, c.getInt("tuning.window-days", 14)), minMinutes,
-                new sh.aki.ballast.core.tuning.Tuner(jobs, land, minMinutes));
+                new sh.aki.ballast.core.tuning.Tuner(jobs, land, fees, minMinutes),
+                c.getDouble("tuning.fees.price-target", 0.0), Math.max(0, c.getDouble("tuning.fees.gain", 2)),
+                Math.max(1, c.getLong("tuning.fees.min-sales", 30)));
     }
 
     private static Land.Settings landSettings(FileConfiguration c) {

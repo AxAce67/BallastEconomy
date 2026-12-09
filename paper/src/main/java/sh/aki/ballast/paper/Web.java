@@ -92,7 +92,12 @@ final class Web {
             } else {
                 send(x, 405, "text/plain", "Method not allowed".getBytes(StandardCharsets.UTF_8));
             }
-        } catch (RuntimeException | SQLException e) {
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             plugin.getLogger().log(Level.WARNING, "Web request failed", e);
             try {
                 json(x, 500, Map.of("error", "server"));
@@ -141,7 +146,7 @@ final class Web {
 
     // --- The API --------------------------------------------------------------------------------------------
 
-    private void api(HttpExchange x, String route, String method) throws IOException, SQLException {
+    private void api(HttpExchange x, String route, String method) throws Exception {
         x.getResponseHeaders().set("Cache-Control", "no-store");
         boolean post = method.equals("POST");
         if (!post && !method.equals("GET")) {

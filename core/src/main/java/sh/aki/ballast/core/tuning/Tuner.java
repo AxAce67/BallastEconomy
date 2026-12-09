@@ -14,6 +14,8 @@ import sh.aki.ballast.core.jobs.JobStats;
 public final class Tuner {
 
     public static final String LAND = "land";
+    /** Fees on the market, auctions, buy orders, shops and land sales. */
+    public static final String FEES = "fees";
 
     /** A change to make (AUTO values). */
     public record Change(String key, double before, double after, String reason) {
@@ -28,11 +30,17 @@ public final class Tuner {
 
     private final Rules jobRules;
     private final Rules landRules;
+    private final Rules feeRules;
     private final long minMinutes;
 
     public Tuner(Rules jobRules, Rules landRules, long minMinutes) {
+        this(jobRules, landRules, landRules, minMinutes);
+    }
+
+    public Tuner(Rules jobRules, Rules landRules, Rules feeRules, long minMinutes) {
         this.jobRules = jobRules;
         this.landRules = landRules;
+        this.feeRules = feeRules;
         this.minMinutes = minMinutes;
     }
 
@@ -66,6 +74,20 @@ public final class Tuner {
         return out;
     }
 
+    /**
+     * Fees from how prices moved: rising faster than {@code target} a week calls for higher fees, which take more
+     * money out; slower, lower. {@code gain} is how much fees should move per point of difference.
+     *
+     * @param weekly prices now against a week ago, less 1 (0.03 = 3% up); NaN when there is no index yet.
+     *     The reading keeps it, and the target, in percent.
+     * @param sales sales the index rests on, kept as the reading's "minutes"
+     */
+    public static Reading fees(double current, double weekly, double target, double gain, long sales, long minSales) {
+        boolean enough = !Double.isNaN(weekly) && sales >= minSales;
+        double desired = enough ? current * Math.max(0.1, 1 + gain * (weekly - target)) : Double.NaN;
+        return new Reading(FEES, desired, weekly * 100, target * 100, sales);
+    }
+
     public Plan plan(List<Reading> readings, Map<String, Knob> knobs) {
         List<Change> changes = new ArrayList<>();
         List<Drift> drifts = new ArrayList<>();
@@ -73,7 +95,7 @@ public final class Tuner {
         boolean allSettled = true;
         for (Reading r : readings) {
             Knob k = knobs.getOrDefault(r.key(), Knob.fresh(r.key()));
-            Rules rules = r.key().equals(LAND) ? landRules : jobRules;
+            Rules rules = r.key().equals(LAND) ? landRules : r.key().equals(FEES) ? feeRules : jobRules;
             if (k.mode() == Mode.AUTO) {
                 anyAuto = true;
             }
@@ -81,8 +103,11 @@ public final class Tuner {
                 continue;
             }
             // Stored as figures, so each player can read it in their own language.
-            String why = String.format(Locale.ROOT, "measured=%.1f;target=%.1f;minutes=%d", r.measured(), r.target(),
-                    r.minutes());
+            String why = r.key().equals(FEES)
+                    ? String.format(Locale.ROOT, "prices=%.2f;ptarget=%.2f;sales=%d", r.measured(), r.target(),
+                            r.minutes())
+                    : String.format(Locale.ROOT, "measured=%.1f;target=%.1f;minutes=%d", r.measured(), r.target(),
+                            r.minutes());
             if (k.mode() == Mode.AUTO) {
                 if (!rules.isSettled(k.value(), r.desired())) {
                     allSettled = false;

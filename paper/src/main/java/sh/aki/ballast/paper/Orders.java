@@ -199,7 +199,7 @@ final class Orders {
             m.send(player, "order.fill.none", Placeholder.unparsed("item", o.name()));
             return;
         }
-        double fee = plugin.market().settings().salesFee();
+        double fee = plugin.market().salesFee();
         List<Component> lines = List.of(
                 m.get(player, "order.icon.price", Placeholder.unparsed("price", a.format(o.unit()))),
                 m.get(player, "order.fill.have", Placeholder.unparsed("count", Integer.toString(have)),
@@ -232,7 +232,7 @@ final class Orders {
         }
         List<String> encoded = taken.stream().map(Items::encode).toList();
         UUID me = player.getUniqueId();
-        double fee = plugin.market().settings().salesFee();
+        double fee = plugin.market().salesFee();
         a.async(() -> {
             OrderStore.Filled r = store.fill(o.id(), me, count, encoded, fee);
             if (r.status() != Status.OK) {

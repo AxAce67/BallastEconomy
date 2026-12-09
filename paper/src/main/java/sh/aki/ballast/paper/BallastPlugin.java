@@ -34,6 +34,8 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Tuning tuning;
     private volatile Boosts boosts;
     private volatile Signals signals;
+    private volatile sh.aki.ballast.core.web.WebStore webStore;
+    private Web web;
     /** Typed as Object so this class loads without BlueMap. */
     private Object landMap;
     private volatile Quests quests;
@@ -148,6 +150,15 @@ public final class BallastPlugin extends JavaPlugin {
                 });
             }
             connectSignals();
+            webStore = new sh.aki.ballast.core.web.WebStore(store);
+            webStore.migrate();
+            accounts.every(3_600_000, () -> {
+                try {
+                    webStore.forget();
+                } catch (java.sql.SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
             if (settings.jobs()) {
                 if (!new java.io.File(getDataFolder(), "jobs.yml").exists()) {
                     saveResource("jobs.yml", false);
@@ -226,8 +237,20 @@ public final class BallastPlugin extends JavaPlugin {
                 Bukkit.getScheduler().runTaskTimer(this, quests::tick, 1200, 1200);
             }
         }
+        if (getConfig().getBoolean("web.enabled", false)) {
+            Web.Settings ws = new Web.Settings(true, getConfig().getString("web.bind", "127.0.0.1"),
+                    getConfig().getInt("web.port", 8130), getConfig().getString("web.url", ""));
+            try {
+                web = new Web(this, webStore, ws);
+                web.start();
+            } catch (java.io.IOException e) {
+                getLogger().log(Level.SEVERE, "Could not start the web pages on port " + ws.port(), e);
+                web = null;
+            }
+        }
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             new EconomyCommands(this).register(event.registrar());
+            new WebCommand(this).register(event.registrar());
             if (jobs != null) {
                 new JobCommands(this).register(event.registrar());
             }
@@ -260,6 +283,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (web != null) {
+            web.stop();
+        }
         if (signals != null) {
             signals.close();
         }
@@ -328,6 +354,10 @@ public final class BallastPlugin extends JavaPlugin {
 
     Accounts accounts() {
         return accounts;
+    }
+
+    sh.aki.ballast.core.web.WebStore webStore() {
+        return webStore;
     }
 
     /** Quick word to other servers. Null before start-up finished. */

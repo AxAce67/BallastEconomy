@@ -129,8 +129,12 @@ final class Tuning {
      * a word ("approved"), never as sentences.
      */
     String describe(org.bukkit.command.CommandSender to, String reason) {
+        return describe(plugin.messages().language(to), reason);
+    }
+
+    /** A stored reason in a language. */
+    String describe(String lang, String reason) {
         Messages m = plugin.messages();
-        String lang = m.language(to);
         Map<String, String> f = new HashMap<>();
         for (String part : reason.split(";")) {
             int eq = part.indexOf('=');

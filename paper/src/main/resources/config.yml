@@ -161,3 +161,13 @@ quests:
     count: 1
     hours: 1.5
     bonus-hours: 1.5
+
+# Web pages for players (balance, history, market, land, quests) and admins (tuning). Players sign in with a
+# link from /web in game. Turn it on on one server; the others still hand out links to it.
+web:
+  enabled: false
+  # Where to listen. 127.0.0.1 is this machine only; put it behind a reverse proxy (with HTTPS) to share it.
+  bind: "127.0.0.1"
+  port: 8130
+  # The address players open, used in /web links. Needed on every server.
+  url: "http://localhost:8130"

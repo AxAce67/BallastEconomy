@@ -21,6 +21,8 @@ Then, from this folder after `npm install`:
     node map.mjs /path/to/cmds [http://127.0.0.1:8100]   # with BlueMap installed
     node land-more.mjs /path/to/cmds
     ./land-tax.sh /path/to/economy.db /path/to/cmds '<restart command>'   # right after land-more
+    node web-links.mjs /path/to/cmds   # with web.enabled, prints sign-in links
+    ./web.sh http://127.0.0.1:8130 <Alice's link> <Bob's link>
     node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
 
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite

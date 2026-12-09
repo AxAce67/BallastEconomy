@@ -47,7 +47,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "tuning", "tuning_log", "tuning_versions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -348,6 +348,46 @@ abstract class StoreContract {
         return new sh.aki.ballast.core.land.Claim(0, owner, null, "home", "s",
                 sh.aki.ballast.core.land.Box.of("w", x1, z1, x2, z2), sh.aki.ballast.core.land.Claim.defaultFlags(),
                 java.util.Set.of(), java.util.Map.of(), 5_000, 0);
+    }
+
+    @Test
+    void webTokensWorkOnceAndSessionsRunOut() throws Exception {
+        var web = new sh.aki.ballast.core.web.WebStore(store);
+        web.migrate();
+        web.migrate();
+        clock.set(1000);
+        String token = web.issue(alice, true, 300_000);
+        assertEquals(43, token.length());
+        assertEquals(null, web.redeem("nonsense", 1000));
+        String session = web.redeem(token, 86_400_000);
+        assertTrue(session != null);
+        assertEquals(null, web.redeem(token, 86_400_000));
+        var s = web.session(session);
+        assertEquals(alice, s.player());
+        assertTrue(s.admin());
+        assertEquals(null, web.session(token));
+        // Admin sessions can be made shorter.
+        long before = clock.get();
+        var shortOne = web.session(web.redeem(web.issue(alice, true, 1000), 86_400_000, 50_000));
+        assertTrue(shortOne.expires() < before + 60_000);
+        // An old token is used up but starts nothing.
+        String old = web.issue(bob, false, 300_000);
+        // (The test clock ticks on every read.)
+        clock.set(1000 + 400_000);
+        assertEquals(null, web.redeem(old, 1000));
+        assertEquals(null, web.redeem(old, 1000));
+        // Sessions run out, and can be ended.
+        clock.set(1000 + 2 * 86_400_000);
+        assertEquals(null, web.session(session));
+        clock.set(5000);
+        String again = web.redeem(web.issue(bob, false, 1000), 10_000);
+        assertEquals(bob, web.session(again).player());
+        web.end(again);
+        assertEquals(null, web.session(again));
+        web.redeem(web.issue(bob, false, 1000), 10_000);
+        web.redeem(web.issue(bob, false, 1000), 10_000);
+        assertEquals(2, web.endAll(bob));
+        web.forget();
     }
 
     @Test

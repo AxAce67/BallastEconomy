@@ -66,6 +66,10 @@ final class Quests {
         this.settings = s;
     }
 
+    QuestStore store() {
+        return store;
+    }
+
     static List<String> periods() {
         long day = LocalDate.now(ZoneId.systemDefault()).toEpochDay();
         return List.of(Quest.day(day), Quest.week(day));

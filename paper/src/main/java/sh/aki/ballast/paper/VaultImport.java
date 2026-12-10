@@ -49,6 +49,10 @@ final class VaultImport {
         return n == null || n.isBlank() ? r.getPlugin().getName() : n.replace(' ', '_');
     }
 
+    /**
+     * Without {@code confirmed}, only says what would happen. Balances are read a few players a tick: many
+     * economies read each one from their own database on the main thread, and a server can have thousands.
+     */
     void run(CommandSender sender, String source, boolean confirmed) {
         Messages m = plugin.messages();
         Economy from = null;

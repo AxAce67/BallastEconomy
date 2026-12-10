@@ -214,6 +214,10 @@ final class Orders {
                 });
     }
 
+    /**
+     * Sells from the player's inventory into an order. The items are taken first, on the main thread, so they
+     * can't also be dropped or sold elsewhere while the database works; they come back if the order can't take them.
+     */
     void fill(Player player, BuyOrder o, int count) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();

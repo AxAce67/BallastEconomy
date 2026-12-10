@@ -24,6 +24,10 @@ import sh.aki.ballast.core.Reason;
  */
 final class LedgerWatcher implements Runnable {
 
+    /**
+     * Ids are handed out when a transaction starts but seen when it commits, so a slow one on another server can
+     * appear below the newest id already read. Reading this far back again catches it; {@code seen} skips repeats.
+     */
     private static final long WINDOW = 200;
     private static final int KEEP = 2_000;
 
@@ -52,6 +56,7 @@ final class LedgerWatcher implements Runnable {
         }
     }
 
+    /** Tells players here about money that moved on other servers, and refreshes their cached balances. */
     private void check() throws SQLException {
         List<LedgerEntry> entries = accounts.store().after(Math.max(0, newest - WINDOW), 500);
         Set<UUID> touched = new HashSet<>();

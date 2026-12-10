@@ -360,7 +360,10 @@ final class Market {
         if (p != null && p.isOnline()) {
             give(p, item);
         } else {
-            plugin.accounts().async(() -> store.send(id, Items.encode(item), Items.name(item)), () -> { });
+            String encoded = Items.encode(item);
+            plugin.accounts().async(() -> store.send(id, encoded, Items.name(item)),
+                    // Never lose an item quietly: the log line is enough for an admin to give it back.
+                    () -> plugin.getLogger().severe("Could not mail an item to " + id + "; it was: " + encoded));
         }
     }
 

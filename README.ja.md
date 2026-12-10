@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/icon.png" width="96" height="96" alt="">
+
 # Ballast Economy
 
 経済・仕事・取引・土地をひとつにまとめ、バランスを自分で保つ Minecraft サーバー（Paper / Purpur）用プラグイン

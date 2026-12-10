@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/icon.png" width="96" height="96" alt="">
+
 # Ballast Economy
 
 Economy, jobs, trading and land for Minecraft servers (Paper / Purpur), kept in balance on its own

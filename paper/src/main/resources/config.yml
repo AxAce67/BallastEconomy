@@ -20,6 +20,11 @@ storage:
   pool-size: 4
   # Put before every table name, so the database can be shared with other plugins.
   table-prefix: "ballast_"
+  # Days to keep the history of payments and other money changes (players' /web history, admins' records).
+  # 0 keeps everything. At least 30, which tuning needs. Balances don't depend on it.
+  # Claimed mail (30 days), finished sales, auctions and orders (180 days) and pay events (90 days) are
+  # cleared out on their own.
+  history-days: 0
 
 # How servers tell each other about changes (a payment, a sale).
 # Every server always checks the database every few seconds; this only makes them hear sooner.

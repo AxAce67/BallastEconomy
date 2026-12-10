@@ -56,20 +56,34 @@ public enum Dialect {
     public void createTable(java.sql.Statement s, String table, String columns, String... indexes)
             throws java.sql.SQLException {
         lockTables(s);
-        StringBuilder sql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(table).append(" (").append(columns);
-        if (this == MYSQL) {
-            for (String index : indexes) {
-                sql.append(", INDEX ").append(index);
-            }
+        s.execute("CREATE TABLE IF NOT EXISTS " + table + " (" + columns + ")");
+        for (String index : indexes) {
+            createIndex(s, table, index);
         }
-        s.execute(sql.append(")").toString());
+    }
+
+    /**
+     * Adds an index ("name (columns)") if the table doesn't have it yet, so indexes added in a later version reach
+     * tables made by an earlier one. MySQL has no CREATE INDEX IF NOT EXISTS, so there it asks first.
+     */
+    public void createIndex(java.sql.Statement s, String table, String index) throws java.sql.SQLException {
+        int paren = index.indexOf('(');
+        String name = index.substring(0, paren).trim();
         if (this != MYSQL) {
-            for (String index : indexes) {
-                int paren = index.indexOf('(');
-                s.execute("CREATE INDEX IF NOT EXISTS " + index.substring(0, paren).trim() + " ON " + table + " "
-                        + index.substring(paren));
+            s.execute("CREATE INDEX IF NOT EXISTS " + name + " ON " + table + " " + index.substring(paren));
+            return;
+        }
+        try (java.sql.PreparedStatement p = s.getConnection().prepareStatement("SELECT 1 FROM information_schema.statistics"
+                + " WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?")) {
+            p.setString(1, table);
+            p.setString(2, name);
+            try (java.sql.ResultSet r = p.executeQuery()) {
+                if (r.next()) {
+                    return;
+                }
             }
         }
+        s.execute("CREATE INDEX " + name + " ON " + table + " " + index.substring(paren));
     }
 
     /** An insert that does nothing when the primary key is already there. */

@@ -56,7 +56,8 @@ public final class AuctionStore {
                                 + "status VARCHAR(16) NOT NULL, "
                                 + "server VARCHAR(64) NOT NULL",
                         p + "auctions_open (status, ends)",
-                        p + "auctions_seller (seller, status)");
+                        p + "auctions_seller (seller, status)",
+                        p + "auctions_item (item_key, status, ends)");
             }
             return true;
         }, ok -> true);

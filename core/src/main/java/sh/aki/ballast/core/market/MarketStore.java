@@ -61,7 +61,10 @@ public final class MarketStore {
                                 + "server VARCHAR(64) NOT NULL",
                         p + "listings_open (status, expires)",
                         p + "listings_seller (seller, status)",
-                        p + "listings_key (item_key, status)");
+                        // Price history: one item's sales by when they sold.
+                        p + "listings_item (item_key, status, closed)",
+                        // The price index and housekeeping: every sale or close by when.
+                        p + "listings_closed (status, closed)");
                 store.dialect().createTable(s, mail,
                         "id " + store.dialect().autoId() + ", "
                                 + "player CHAR(36) NOT NULL, "
@@ -69,7 +72,8 @@ public final class MarketStore {
                                 + "note VARCHAR(255), "
                                 + "created BIGINT NOT NULL, "
                                 + "claimed SMALLINT NOT NULL",
-                        p + "mail_player (player, claimed)");
+                        p + "mail_player (player, claimed)",
+                        p + "mail_claimed (claimed, created)");
             }
             return true;
         }, ok -> true);

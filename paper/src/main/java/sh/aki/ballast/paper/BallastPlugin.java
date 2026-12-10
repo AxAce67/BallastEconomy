@@ -31,6 +31,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Market market;
     private DeathListener death;
     private volatile Discord discord;
+    private java.util.concurrent.ScheduledExecutorService housekeeping;
     /** A Placeholders when PlaceholderAPI is there; Object so the class isn't loaded otherwise. */
     private Object placeholders;
     private volatile sh.aki.ballast.core.market.PriceIndex priceIndex;
@@ -223,6 +224,7 @@ public final class BallastPlugin extends JavaPlugin {
             return;
         }
 
+        startHousekeeping();
         getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
         getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
         death = new DeathListener(this, DeathListener.Settings.of(getConfig()));
@@ -325,6 +327,9 @@ public final class BallastPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (housekeeping != null) {
+            housekeeping.shutdownNow();
+        }
         if (web != null) {
             web.stop();
         }
@@ -444,6 +449,39 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when jobs are off. */
     JobService jobs() {
         return jobs;
+    }
+
+    /**
+     * Deletes old rows once a day, on its own thread so payments never queue behind it. The first run is ten
+     * minutes after start, away from the busy start-up.
+     */
+    private void startHousekeeping() {
+        java.util.Set<String> tables = new java.util.HashSet<>();
+        if (market != null) {
+            tables.addAll(java.util.List.of("mail", "listings", "auctions"));
+        }
+        if (orders != null) {
+            tables.add("orders");
+        }
+        if (boosts != null) {
+            tables.add("boosts");
+        }
+        sh.aki.ballast.core.Housekeeping h = new sh.aki.ballast.core.Housekeeping(accounts.store());
+        housekeeping = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "Ballast housekeeping");
+            t.setDaemon(true);
+            return t;
+        });
+        housekeeping.scheduleWithFixedDelay(() -> {
+            try {
+                var gone = h.run(System.currentTimeMillis(), tables, getConfig().getInt("storage.history-days", 0));
+                if (!gone.isEmpty()) {
+                    getLogger().info("Housekeeping: deleted old rows " + gone);
+                }
+            } catch (Exception e) {
+                getLogger().log(Level.WARNING, "Housekeeping failed; it will try again tomorrow", e);
+            }
+        }, 10, 24 * 60, java.util.concurrent.TimeUnit.MINUTES);
     }
 
     /** Starts posting to Discord, or takes new settings; on start and reload. */

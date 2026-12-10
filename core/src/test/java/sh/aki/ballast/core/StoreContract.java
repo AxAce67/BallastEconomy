@@ -55,6 +55,48 @@ abstract class StoreContract {
     }
 
     @Test
+    void housekeepingDeletesOnlyWhatIsOldAndDone() throws Exception {
+        new sh.aki.ballast.core.market.MarketStore(store).migrate();
+        new sh.aki.ballast.core.market.MarketStore(store).migrate(); // again: indexes already there
+        store.migrate();
+        new sh.aki.ballast.core.jobs.BoostStore(store).migrate();
+        long day = 86_400_000L;
+        long now = 1_000 * day;
+        long old = now - 200 * day;
+        long recent = now - 5 * day;
+        try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
+            String mail = "INSERT INTO " + prefix + "mail (player, item, note, created, claimed) VALUES ('" + alice
+                    + "', 'x', NULL, ";
+            s.execute(mail + old + ", 1)");     // goes
+            s.execute(mail + old + ", 0)");     // never claimed: stays
+            s.execute(mail + recent + ", 1)");  // claimed lately: stays
+            String listing = "INSERT INTO " + prefix + "listings (seller, item, item_key, item_name, amount, price, "
+                    + "created, expires, status, buyer, closed, server) VALUES ('" + alice + "', 'x', 'stone', 'Stone', 1, "
+                    + "10, 0, 0, ";
+            s.execute(listing + "'SOLD', NULL, " + old + ", 'test')");       // goes
+            s.execute(listing + "'SOLD', NULL, " + recent + ", 'test')");    // stays
+            s.execute(listing + "'ACTIVE', NULL, NULL, 'test')");            // open: stays
+            s.execute("INSERT INTO " + prefix + "boosts (job, multiplier, starts, ends, note) VALUES (NULL, 2, 0, "
+                    + old + ", 'x')");
+        }
+        store.open(alice, "Alice", START);
+        store.deposit(alice, Money.of(5), Reason.ADMIN, null);
+        store.deposit(alice, Money.of(7), Reason.ADMIN, null);
+        try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
+            s.execute("UPDATE " + prefix + "ledger SET at = " + old + " WHERE amount = 5");
+            s.execute("UPDATE " + prefix + "ledger SET at = " + recent + " WHERE amount <> 5");
+        }
+        Housekeeping h = new Housekeeping(store);
+        java.util.Set<String> tables = java.util.Set.of("mail", "listings", "boosts");
+        assertEquals(java.util.Map.of("mail", 1, "listings", 1, "boosts", 1), h.run(now, tables, 0));
+        assertEquals(java.util.Map.of(), h.run(now, tables, 0), "nothing left to delete");
+        // history-days below the floor still keeps 30 days.
+        assertEquals(java.util.Map.of("ledger", 1), h.run(now, tables, 1));
+        assertEquals(1012, store.account(alice).orElseThrow().balance().amount(),
+                "balances don't depend on the ledger");
+    }
+
+    @Test
     void jobPayoutsPayAndSaveProgressTogether() throws Exception {
         sh.aki.ballast.core.jobs.JobStore jobs = new sh.aki.ballast.core.jobs.JobStore(store,
                 java.time.ZoneOffset.UTC);

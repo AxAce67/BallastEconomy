@@ -78,7 +78,6 @@ public final class EconomyStore {
                 throw new SQLException("The database was set up by a newer Ballast Economy (schema " + version
                         + "); update the plugin.");
             }
-            boolean mysql = dialect == Dialect.MYSQL;
             s.execute("CREATE TABLE IF NOT EXISTS " + accounts + " ("
                     + "id CHAR(36) PRIMARY KEY, "
                     + "name VARCHAR(32) NOT NULL, "
@@ -86,8 +85,6 @@ public final class EconomyStore {
                     + "balance BIGINT NOT NULL CHECK (balance >= 0), "
                     + "created BIGINT NOT NULL, "
                     + "seen BIGINT NOT NULL"
-                    + (mysql ? ", INDEX " + prefix + "accounts_name (name_lower), INDEX " + prefix
-                            + "accounts_balance (balance)" : "")
                     + ")");
             s.execute("CREATE TABLE IF NOT EXISTS " + ledger + " ("
                     + "id " + dialect.autoId() + ", "
@@ -98,15 +95,13 @@ public final class EconomyStore {
                     + "reason VARCHAR(32) NOT NULL, "
                     + "server VARCHAR(64) NOT NULL, "
                     + "note VARCHAR(" + NOTE_LENGTH + ")"
-                    + (mysql ? ", INDEX " + prefix + "ledger_payer (payer, id), INDEX " + prefix
-                            + "ledger_payee (payee, id)" : "")
                     + ")");
-            if (!mysql) {
-                s.execute("CREATE INDEX IF NOT EXISTS " + prefix + "accounts_name ON " + accounts + " (name_lower)");
-                s.execute("CREATE INDEX IF NOT EXISTS " + prefix + "accounts_balance ON " + accounts + " (balance)");
-                s.execute("CREATE INDEX IF NOT EXISTS " + prefix + "ledger_payer ON " + ledger + " (payer, id)");
-                s.execute("CREATE INDEX IF NOT EXISTS " + prefix + "ledger_payee ON " + ledger + " (payee, id)");
-            }
+            dialect.createIndex(s, accounts, prefix + "accounts_name (name_lower)");
+            dialect.createIndex(s, accounts, prefix + "accounts_balance (balance)");
+            dialect.createIndex(s, ledger, prefix + "ledger_payer (payer, id)");
+            dialect.createIndex(s, ledger, prefix + "ledger_payee (payee, id)");
+            // Tuning sums the money made and destroyed over the last days; history-days deletes by age.
+            dialect.createIndex(s, ledger, prefix + "ledger_at (at)");
             try (PreparedStatement p = c.prepareStatement(dialect.insertIfAbsent(meta, "k, v", "?, ?"))) {
                 p.setString(1, "schema");
                 p.setString(2, Integer.toString(SCHEMA));

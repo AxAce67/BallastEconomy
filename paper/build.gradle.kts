@@ -5,6 +5,7 @@ plugins {
 repositories {
     maven("https://jitpack.io") { content { includeGroup("com.github.MilkBowl") } }
     maven("https://repo.bluecolored.de/releases") { content { includeGroup("de.bluecolored") } }
+    maven("https://repo.extendedclip.com/releases/") { content { includeGroup("me.clip") } }
 }
 
 dependencies {
@@ -15,6 +16,7 @@ dependencies {
     // Optional: other plugins use our money through it.
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1") { isTransitive = false }
     compileOnly("de.bluecolored:bluemap-api:2.7.3")
+    compileOnly("me.clip:placeholderapi:2.11.6") { isTransitive = false }
     compileOnly("redis.clients:jedis:5.2.0")
     implementation(project(":core"))
     testImplementation("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")

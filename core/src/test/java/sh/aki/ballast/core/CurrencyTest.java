@@ -23,4 +23,13 @@ class CurrencyTest {
     void aFormatWithoutTheAmountIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> yen("{symbol}"));
     }
+
+    @org.junit.jupiter.api.Test
+    void shortAmountsForScoreboards() {
+        Currency c = new Currency("円", "¥", "{symbol}{amount}", Money.of(0));
+        org.junit.jupiter.api.Assertions.assertEquals("¥950", c.formatShort(Money.of(950)));
+        org.junit.jupiter.api.Assertions.assertEquals("¥12.3k", c.formatShort(Money.of(12_399)));
+        org.junit.jupiter.api.Assertions.assertEquals("¥5k", c.formatShort(Money.of(5_000)));
+        org.junit.jupiter.api.Assertions.assertEquals("¥4.5M", c.formatShort(Money.of(4_500_000)));
+    }
 }

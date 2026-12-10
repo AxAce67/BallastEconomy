@@ -732,6 +732,17 @@ abstract class StoreContract {
     }
 
     @Test
+    void ranksCountTheRicher() throws Exception {
+        store.open(alice, "Alice", Money.of(500));
+        store.open(bob, "Bob", Money.of(900));
+        store.open(carolId(), "Carol", Money.of(500));
+        assertEquals(1, store.rank(bob));
+        assertEquals(2, store.rank(alice));
+        assertEquals(2, store.rank(carolId()));
+        assertEquals(0, store.rank(UUID.randomUUID()));
+    }
+
+    @Test
     void thingsInTheMailboxCanBeListedOnce() throws Exception {
         var market = new sh.aki.ballast.core.market.MarketStore(store);
         market.migrate();

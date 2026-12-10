@@ -181,6 +181,19 @@ public final class EconomyStore {
         }
     }
 
+    /** A player's place among the richest (1 for the richest), or 0 without an account. */
+    public int rank(UUID id) throws SQLException {
+        try (Connection c = db.getConnection(); PreparedStatement p = c.prepareStatement(
+                "SELECT COUNT(*) + 1, (SELECT COUNT(*) FROM " + accounts + " WHERE id = ?) FROM " + accounts
+                        + " WHERE balance > (SELECT balance FROM " + accounts + " WHERE id = ?)")) {
+            p.setString(1, id.toString());
+            p.setString(2, id.toString());
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() && r.getInt(2) > 0 ? r.getInt(1) : 0;
+            }
+        }
+    }
+
     /** The richest players, richest first. */
     public List<Account> top(int limit) throws SQLException {
         try (Connection c = db.getConnection(); PreparedStatement p = c.prepareStatement(

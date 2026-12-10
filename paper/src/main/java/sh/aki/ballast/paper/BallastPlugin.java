@@ -30,6 +30,8 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile JobService jobs;
     private volatile Market market;
     private DeathListener death;
+    /** A Placeholders when PlaceholderAPI is there; Object so the class isn't loaded otherwise. */
+    private Object placeholders;
     private volatile sh.aki.ballast.core.market.PriceIndex priceIndex;
     private volatile Shops shops;
     private volatile Land land;
@@ -249,6 +251,22 @@ public final class BallastPlugin extends JavaPlugin {
                 getLogger().info("Showing land on BlueMap.");
             }
         }
+        if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            Placeholders p = new Placeholders(this);
+            p.register();
+            getServer().getPluginManager().registerEvents(p, this);
+            Accounts.SqlTask refresh = p::refresh;
+            accounts.async(refresh, () -> { });
+            accounts.every(Placeholders.REFRESH_MILLIS, () -> {
+                try {
+                    p.refresh();
+                } catch (java.sql.SQLException e) {
+                    throw new IllegalStateException("Could not read values for placeholders", e);
+                }
+            });
+            placeholders = p;
+            getLogger().info("Placeholders: %ballast_...% for PlaceholderAPI.");
+        }
         trades = new Trades(this);
         getServer().getPluginManager().registerEvents(trades, this);
         if (jobs != null) {
@@ -316,6 +334,9 @@ public final class BallastPlugin extends JavaPlugin {
         }
         if (trades != null) {
             trades.cancelAll();
+        }
+        if (placeholders instanceof Placeholders p) {
+            p.unregister();
         }
         if (jobs != null) {
             jobs.flushNow();

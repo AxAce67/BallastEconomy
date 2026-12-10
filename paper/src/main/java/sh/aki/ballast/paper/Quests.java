@@ -53,6 +53,11 @@ final class Quests {
     private volatile Settings settings;
     /** Each player's quests for the current day and week. Changed on the main thread. */
     private final Map<UUID, List<Quest>> held = new ConcurrentHashMap<>();
+
+    /** The quests in memory for a player here (today's and this week's); empty when not loaded. Any thread. */
+    List<Quest> held(UUID player) {
+        return held.getOrDefault(player, List.of());
+    }
     private final Set<UUID> dirty = ConcurrentHashMap.newKeySet();
 
     Quests(BallastPlugin plugin, JobService jobs, QuestStore store, Settings settings) {

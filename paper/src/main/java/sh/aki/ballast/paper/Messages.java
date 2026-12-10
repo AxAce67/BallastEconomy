@@ -37,6 +37,15 @@ final class Messages {
             try (InputStream in = plugin.getResource("lang/" + lang + ".properties")) {
                 p.load(new InputStreamReader(in, StandardCharsets.UTF_8));
             }
+            // An admin's own file holds only the keys they changed, and wins over ours.
+            java.io.File own = new java.io.File(plugin.getDataFolder(), "lang/" + lang + ".properties");
+            if (own.isFile()) {
+                Properties mine = new Properties();
+                try (InputStream in = new java.io.FileInputStream(own)) {
+                    mine.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+                }
+                p.putAll(mine);
+            }
             texts.put(lang, p);
         }
         return new Messages(texts, LANGUAGES.contains(language) ? language : null);

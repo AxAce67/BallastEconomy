@@ -131,6 +131,11 @@ final class LandDeals {
                 land.refreshBalance(p.getUniqueId());
                 land.refreshBalance(old.owner());
                 m().send(p, "land.sale.bought");
+                Discord d = plugin.discord();
+                if (d != null) {
+                    d.landSale(String.valueOf(old.ownerName()), p.getName(), String.valueOf(old.name()),
+                            old.box().width(), old.box().length(), price);
+                }
                 Player seller = Bukkit.getPlayer(old.owner());
                 if (seller != null) {
                     m().send(seller, "land.sale.sold", Placeholder.unparsed("land", land.title(seller, old)),

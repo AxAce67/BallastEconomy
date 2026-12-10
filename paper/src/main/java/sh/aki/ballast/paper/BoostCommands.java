@@ -70,6 +70,12 @@ final class BoostCommands {
             b.store().start(job, x, now, now + minutes * 60_000L, "by " + s.getName());
             b.reload();
             plugin.signals().send(Signals.BOOSTS);
+            Discord d = plugin.discord();
+            if (d != null) {
+                String lang = d.settings().language();
+                d.boost(job == null ? plugin.messages().raw(lang, "discord.all-jobs")
+                        : plugin.jobs().job(job).map(j -> j.name(lang)).orElse(job), x, minutes);
+            }
             plugin.messages().send(s, "boost.set", Placeholder.unparsed("times", Boosts.times(x)),
                     Placeholder.unparsed("minutes", Integer.toString(minutes)));
         }, () -> plugin.messages().send(s, "error"));

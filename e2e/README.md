@@ -27,6 +27,7 @@ Then, from this folder after `npm install`:
     ./web-market.sh http://127.0.0.1:8130 <Alice's link> <Bob's link>
     node load.mjs /path/to/server-a /path/to/server-b 30 120   # two servers on PostgreSQL; ms between payments optional
     node placeholders.mjs /path/to/cmds /path/to/out.log   # with PlaceholderAPI installed
+    node discord.mjs /path/to/cmds /path/to/posts.jsonl   # against a stand-in webhook on 127.0.0.1
     node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
 
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite

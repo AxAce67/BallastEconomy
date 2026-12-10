@@ -159,6 +159,25 @@ tuning:
     # Sales a week the index must rest on before fees move.
     min-sales: 30
 
+# Posts to Discord through webhooks (channel settings → Integrations → Webhooks). Keep the addresses secret.
+discord:
+  # Big payments and sales, auctions, land deals and pay events. Empty: off.
+  webhook: ""
+  # For admins: the daily tuning and how prices moved. Empty: off.
+  admin-webhook: ""
+  # en or ja.
+  language: en
+  # Payments, sales, auctions and land deals smaller than this aren't posted.
+  min-amount: 10000
+  # Post when prices move this much in a week (0.05 = 5%).
+  price-move: 0.05
+  events:
+    payments: true
+    market: true
+    auctions: true
+    land: true
+    boosts: true
+
 # Money lost on dying, destroyed rather than dropped. 0 turns it off. Players with ballast.death.keep lose nothing.
 death:
   # Share of the balance (0.05 = 5%).

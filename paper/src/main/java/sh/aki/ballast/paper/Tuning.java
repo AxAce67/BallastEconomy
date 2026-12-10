@@ -205,6 +205,7 @@ final class Tuning {
         long day = LocalDate.now(ZoneId.systemDefault()).toEpochDay();
         if (store.claimDay(day)) {
             run();
+            tellPrices();
         }
     }
 
@@ -220,10 +221,47 @@ final class Tuning {
         if (plan.settled()) {
             store.note("all", 0, "SETTLED", "settled");
         }
+        tellAdmins(plan);
         plugin.getLogger().info("Tuning: " + plan.changes().size() + " values moved, " + plan.drifts().size()
                 + " far from target" + (plan.settled() ? ", settled" : "") + ".");
         changed();
         return plan;
+    }
+
+    /** Posts the day's changes and drifts to the admins' Discord channel. */
+    private void tellAdmins(Tuner.Plan plan) {
+        Discord d = plugin.discord();
+        if (d == null) {
+            return;
+        }
+        String lang = d.settings().language();
+        List<String> lines = new ArrayList<>();
+        for (Tuner.Change c : plan.changes()) {
+            lines.add(label(lang, c.key()) + String.format(Locale.ROOT, ": ×%.3f → ×%.3f", c.before(), c.after()));
+        }
+        for (Tuner.Drift x : plan.drifts()) {
+            lines.add(label(lang, x.key()) + ": " + plugin.messages().raw(lang, "discord.tuning.drift")
+                    .replace("<drift>", percent(x.drift())));
+        }
+        if (plan.settled()) {
+            lines.add(plugin.messages().raw(lang, "tune.reason.settled"));
+        }
+        d.tuning(lines);
+    }
+
+    /** Posts how prices moved over the last week, if by much. Once a day, after the run. */
+    private void tellPrices() throws SQLException {
+        Discord d = plugin.discord();
+        var index = plugin.priceIndex();
+        if (d == null || index == null) {
+            return;
+        }
+        long yesterday = index.day(System.currentTimeMillis()) - 1;
+        var now = index.update(yesterday);
+        var before = index.get(yesterday - 7);
+        if (now != null && before != null && now.items() > 0 && before.value() > 0) {
+            d.prices(now.value() / before.value() - 1, now.value());
+        }
     }
 
     /** What the measurements say today, without changing anything. */

@@ -170,6 +170,7 @@ final class Market {
                         case OK -> {
                             a.refresh(player.getUniqueId());
                             a.refresh(l.seller());
+                            told(l, player.getName());
                             m.send(player, "market.buy.done", Placeholder.unparsed("item", l.name()),
                                     Placeholder.unparsed("count", Integer.toString(l.amount())));
                             Player seller = Bukkit.getPlayer(l.seller());
@@ -203,6 +204,14 @@ final class Market {
 
     // --- From the web (worker or request threads) -----------------------------------------------------------
 
+    /** Tells Discord about a sale, if it is big enough. */
+    private void told(Listing l, String buyer) {
+        Discord d = plugin.discord();
+        if (d != null) {
+            d.marketSale(String.valueOf(l.sellerName()), buyer, l.name() + " ×" + l.amount(), l.price());
+        }
+    }
+
     /** Buys for a player who may not be here; the item waits in their mailbox. */
     Status buyFromWeb(UUID buyer, long id) throws java.sql.SQLException {
         Listing l = store.listing(id);
@@ -217,6 +226,7 @@ final class Market {
         Accounts a = plugin.accounts();
         a.refresh(buyer);
         a.refresh(l.seller());
+        told(l, a.store().account(buyer).map(sh.aki.ballast.core.Account::name).orElse("?"));
         Messages m = plugin.messages();
         Player seller = Bukkit.getPlayer(l.seller());
         if (seller != null) {

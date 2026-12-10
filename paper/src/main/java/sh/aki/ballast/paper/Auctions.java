@@ -288,6 +288,10 @@ final class Auctions {
             Player seller = Bukkit.getPlayer(a.seller());
             if ("SOLD".equals(a.status())) {
                 acc.refresh(a.seller());
+                Discord d = plugin.discord();
+                if (d != null) {
+                    d.auction(String.valueOf(a.sellerName()), String.valueOf(a.bidderName()), what, a.bid());
+                }
                 long got = a.bid().amount() - (long) Math.floor(a.bid().amount() * fee);
                 if (seller != null) {
                     m.send(seller, "auction.sold", Placeholder.unparsed("item", what),

@@ -30,6 +30,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile JobService jobs;
     private volatile Market market;
     private DeathListener death;
+    private volatile Discord discord;
     /** A Placeholders when PlaceholderAPI is there; Object so the class isn't loaded otherwise. */
     private Object placeholders;
     private volatile sh.aki.ballast.core.market.PriceIndex priceIndex;
@@ -251,6 +252,7 @@ public final class BallastPlugin extends JavaPlugin {
                 getLogger().info("Showing land on BlueMap.");
             }
         }
+        startDiscord();
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
             Placeholders p = new Placeholders(this);
             p.register();
@@ -338,6 +340,9 @@ public final class BallastPlugin extends JavaPlugin {
         if (placeholders instanceof Placeholders p) {
             p.unregister();
         }
+        if (discord != null) {
+            discord.stop();
+        }
         if (jobs != null) {
             jobs.flushNow();
             if (quests != null) {
@@ -369,6 +374,7 @@ public final class BallastPlugin extends JavaPlugin {
             if (death != null) {
                 death.settings(DeathListener.Settings.of(getConfig()));
             }
+            startDiscord();
             if (shops != null) {
                 shops.settings(settings.shops());
             }
@@ -438,6 +444,28 @@ public final class BallastPlugin extends JavaPlugin {
     /** Null when jobs are off. */
     JobService jobs() {
         return jobs;
+    }
+
+    /** Starts posting to Discord, or takes new settings; on start and reload. */
+    private void startDiscord() {
+        Discord.Settings s = Discord.Settings.of(getConfig());
+        for (String url : new String[] {s.webhook(), s.adminWebhook()}) {
+            if (!Discord.allowed(url)) {
+                // The address itself is a secret, so it isn't printed.
+                getLogger().warning("A discord webhook in config.yml is not a Discord webhook address; it is ignored.");
+            }
+        }
+        if (discord != null) {
+            discord.settings(s);
+        } else if (s.any()) {
+            discord = new Discord(this, s);
+            getLogger().info("Posting to Discord.");
+        }
+    }
+
+    /** Null when no webhook is set. */
+    Discord discord() {
+        return discord;
     }
 
     /** Null when the market is off. */

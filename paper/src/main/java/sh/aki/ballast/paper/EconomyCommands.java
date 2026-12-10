@@ -64,6 +64,15 @@ final class EconomyCommands {
         commands.register(Commands.literal("ballast")
                 .requires(permission("ballast.admin"))
                 .then(Commands.literal("reload").executes(c -> run(c, this::reload)))
+                .then(Commands.literal("discord").then(Commands.literal("test").executes(c -> run(c, s -> {
+                    Discord d = plugin.discord();
+                    int n = d == null ? 0 : d.test();
+                    if (n == 0) {
+                        messages().send(s, "discord.test.none");
+                    } else {
+                        messages().send(s, "discord.test.sent", Placeholder.unparsed("count", Integer.toString(n)));
+                    }
+                }))))
                 .then(admin("give", 1, (s, n, a) -> change(s, n, a, Change.GIVE)))
                 .then(admin("take", 1, (s, n, a) -> change(s, n, a, Change.TAKE)))
                 .then(admin("set", 0, (s, n, a) -> change(s, n, a, Change.SET)))
@@ -128,6 +137,10 @@ final class EconomyCommands {
                     accounts().refresh(to);
                     messages().send(sender, "pay.sent", amount("amount", amount), amount("balance", r.balance()),
                             Placeholder.unparsed("player", target.get().name()));
+                    Discord d = plugin.discord();
+                    if (d != null) {
+                        d.payment(sender.getName(), target.get().name(), amount);
+                    }
                     Player receiver = Bukkit.getPlayer(to);
                     if (receiver != null) {
                         messages().send(receiver, "pay.received", amount("amount", amount),

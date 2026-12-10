@@ -5,5 +5,5 @@ out/
 .idea/
 *.iml
 run/
-node_modules/
+node_modules
 *.hprof

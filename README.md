@@ -28,7 +28,7 @@ measures what players really earn and how prices move, and tells you, or keeps i
 
 ## Requirements
 
-- Paper 1.21.8 or newer, or a fork such as Purpur. Tested on 1.21.8. Spigot and Folia are not supported.
+- Paper 1.21.8 or newer, or a fork such as Purpur. Tested with bots on 1.21.8 and 26.1.2, and started on 26.3 and 26.4. Spigot and Folia are not supported.
 - Java 21 or newer
 - Optional: Vault or VaultUnlocked, PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 

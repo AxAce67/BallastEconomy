@@ -1,6 +1,7 @@
 # End-to-end bots
 
 Bots that join a local Paper 1.21.8 test server (offline mode, port 25660) and use the plugin like players.
+For a 26.1 server, set `BOT_VERSION=26.1` (the newest version the bot library speaks).
 The server reads its console from a file, so the bots can run admin commands:
 
     tail -n +1 -f cmds | java -jar paper.jar --nogui

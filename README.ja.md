@@ -28,7 +28,7 @@
 
 ## 動作環境
 
-- Paper 1.21.8 以降、または Purpur などのフォーク。1.21.8 で確認しています。Spigot と Folia には対応していません
+- Paper 1.21.8 以降、または Purpur などのフォーク。1.21.8 と 26.1.2 でボットを使って確かめ、26.3 と 26.4 で起動を確かめています。Spigot と Folia には対応していません
 - Java 21 以降
 - 任意: Vault または VaultUnlocked、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 

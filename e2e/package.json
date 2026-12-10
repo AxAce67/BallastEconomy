@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Bots that play on a test server to check Ballast Economy end to end.",
   "dependencies": {
+    "minecraft-data": "3.119.0",
     "mineflayer": "4.39.0"
   }
 }

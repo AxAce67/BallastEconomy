@@ -4,13 +4,18 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import sh.aki.ballast.core.Currency;
 import sh.aki.ballast.core.DatabaseSettings;
 import sh.aki.ballast.core.Dialect;
 import sh.aki.ballast.core.Money;
+import sh.aki.ballast.core.land.LandPricing;
+import sh.aki.ballast.core.tuning.Rules;
+import sh.aki.ballast.core.tuning.Tuner;
 
 /** What config.yml says. */
 record PluginSettings(String serverName, String language, Currency currency, DatabaseSettings database,
@@ -24,28 +29,28 @@ record PluginSettings(String serverName, String language, Currency currency, Dat
         double step = share(c.getDouble("tuning.max-daily-change", 0.05));
         double settled = share(c.getDouble("tuning.settled", 0.02));
         double warn = share(c.getDouble("tuning.warn-at", 0.15));
-        sh.aki.ballast.core.tuning.Rules jobs = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
+        Rules jobs = new Rules(step, settled, warn,
                 Math.max(0.01, c.getDouble("tuning.jobs.min", 0.25)), Math.max(0.01, c.getDouble("tuning.jobs.max", 4)));
-        sh.aki.ballast.core.tuning.Rules land = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
+        Rules land = new Rules(step, settled, warn,
                 Math.max(0.01, c.getDouble("tuning.land.min", 0.5)), Math.max(0.01, c.getDouble("tuning.land.max", 3)));
-        sh.aki.ballast.core.tuning.Rules fees = new sh.aki.ballast.core.tuning.Rules(step, settled, warn,
+        Rules fees = new Rules(step, settled, warn,
                 Math.max(0.01, c.getDouble("tuning.fees.min", 0.5)), Math.max(0.01, c.getDouble("tuning.fees.max", 3)));
         long minMinutes = Math.max(1, c.getLong("tuning.min-minutes", 300));
         return new Tuning.Settings(Math.max(1, c.getInt("tuning.window-days", 14)), minMinutes,
-                new sh.aki.ballast.core.tuning.Tuner(jobs, land, fees, minMinutes),
+                new Tuner(jobs, land, fees, minMinutes),
                 c.getDouble("tuning.fees.price-target", 0.0), Math.max(0, c.getDouble("tuning.fees.gain", 2)),
                 Math.max(1, c.getLong("tuning.fees.min-sales", 30)));
     }
 
     private static Land.Settings landSettings(FileConfiguration c) {
         int size = Math.max(1, c.getInt("land.standard-size", 32));
-        org.bukkit.Material tool = org.bukkit.Material.matchMaterial(c.getString("land.tool", "golden_shovel"));
-        return new Land.Settings(java.util.Set.copyOf(c.getStringList("land.worlds")),
-                tool == null || !tool.isItem() ? org.bukkit.Material.GOLDEN_SHOVEL : tool,
+        Material tool = Material.matchMaterial(c.getString("land.tool", "golden_shovel"));
+        return new Land.Settings(Set.copyOf(c.getStringList("land.worlds")),
+                tool == null || !tool.isItem() ? Material.GOLDEN_SHOVEL : tool,
                 Math.max(1, c.getInt("land.min-width", 5)), Math.max(1, c.getLong("land.max-area", 40_000)),
                 Math.max(0, c.getInt("land.gap", 5)), Math.max(1, c.getInt("land.max-claims", 5)),
                 share(c.getDouble("land.refund", 0.5)), Math.max(0, c.getInt("land.grace-days", 7)),
-                new sh.aki.ballast.core.land.LandPricing(Math.max(1, c.getLong("balance.hourly-income", 1000)),
+                new LandPricing(Math.max(1, c.getLong("balance.hourly-income", 1000)),
                         (long) size * size, Math.max(0, c.getDouble("land.price-hours", 5)),
                         Math.max(0, c.getDouble("land.tax-hours-per-week", 1)),
                         Math.max(0, c.getDouble("land.extra-tax-per-claim", 0.25))),

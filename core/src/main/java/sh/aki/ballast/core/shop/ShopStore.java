@@ -117,7 +117,7 @@ public final class ShopStore {
      */
     public Status pay(Shop shop, UUID player, int times, double salesFee) throws SQLException {
         long total = Math.multiplyExact(shop.price().amount(), times);
-        long fee = Math.min(total, (long) Math.floor(total * salesFee));
+        long fee = Money.cut(total, salesFee);
         UUID from = shop.selling() ? player : shop.owner();
         UUID to = shop.selling() ? shop.owner() : player;
         String note = "shop:" + shop.name() + " ×" + Math.multiplyExact(shop.amount(), times);

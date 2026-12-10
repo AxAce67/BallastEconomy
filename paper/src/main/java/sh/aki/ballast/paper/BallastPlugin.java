@@ -1,21 +1,41 @@
 package sh.aki.ballast.paper;
 
 import com.zaxxer.hikari.HikariDataSource;
+import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.File;
+import java.io.IOException;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.ballast.core.Database;
 import sh.aki.ballast.core.EconomyStore;
+import sh.aki.ballast.core.Housekeeping;
+import sh.aki.ballast.core.jobs.BoostStore;
 import sh.aki.ballast.core.jobs.JobStore;
+import sh.aki.ballast.core.jobs.QuestStore;
+import sh.aki.ballast.core.land.LandStore;
 import sh.aki.ballast.core.market.AuctionStore;
 import sh.aki.ballast.core.market.MarketStore;
 import sh.aki.ballast.core.market.OrderStore;
-import sh.aki.ballast.core.land.LandStore;
-import sh.aki.ballast.core.tuning.TuningStore;
+import sh.aki.ballast.core.market.PriceIndex;
 import sh.aki.ballast.core.shop.ShopStore;
+import sh.aki.ballast.core.tuning.Tuner;
+import sh.aki.ballast.core.tuning.TuningStore;
+import sh.aki.ballast.core.web.WebStore;
 
 /** The plugin on each game server. */
 public final class BallastPlugin extends JavaPlugin {
@@ -31,16 +51,16 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Market market;
     private DeathListener death;
     private volatile Discord discord;
-    private java.util.concurrent.ScheduledExecutorService housekeeping;
+    private ScheduledExecutorService housekeeping;
     /** A Placeholders when PlaceholderAPI is there; Object so the class isn't loaded otherwise. */
     private Object placeholders;
-    private volatile sh.aki.ballast.core.market.PriceIndex priceIndex;
+    private volatile PriceIndex priceIndex;
     private volatile Shops shops;
     private volatile Land land;
     private volatile Tuning tuning;
     private volatile Boosts boosts;
     private volatile Signals signals;
-    private volatile sh.aki.ballast.core.web.WebStore webStore;
+    private volatile WebStore webStore;
     private Web web;
     /** Typed as Object so this class loads without BlueMap. */
     private Object landMap;
@@ -68,71 +88,14 @@ public final class BallastPlugin extends JavaPlugin {
             serverName = settings.serverName();
             dialogs = new Dialogs(this);
             if (settings.marketEnabled()) {
-                MarketStore marketStore = new MarketStore(store);
-                marketStore.migrate();
-                market = new Market(this, marketStore, settings.market());
-                accounts.every(60_000, () -> {
-                    try {
-                        market.expire();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("Could not close expired listings", e);
-                    }
-                });
-                if (settings.ordersEnabled()) {
-                    OrderStore orderStore = new OrderStore(store, marketStore);
-                    orderStore.migrate();
-                    orders = new Orders(this, orderStore, settings.orders());
-                    accounts.every(60_000, () -> {
-                        try {
-                            orders.expire();
-                        } catch (java.sql.SQLException e) {
-                            throw new IllegalStateException("Could not close expired buy orders", e);
-                        }
-                    });
-                }
-                if (settings.auctionsEnabled()) {
-                    AuctionStore auctionStore = new AuctionStore(store, marketStore);
-                    auctionStore.migrate();
-                    auctions = new Auctions(this, auctionStore, settings.auctions());
-                    accounts.every(10_000, () -> {
-                        try {
-                            auctions.settle();
-                        } catch (java.sql.SQLException e) {
-                            throw new IllegalStateException("Could not end auctions", e);
-                        }
-                    });
-                }
-                if (!settings.auctionsEnabled()) {
-                    // Made anyway, so every server sharing the database works out prices from the same sales.
-                    new AuctionStore(store, marketStore).migrate();
-                }
-                priceIndex = new sh.aki.ballast.core.market.PriceIndex(store, java.time.ZoneId.systemDefault());
-                priceIndex.migrate();
-                Runnable index = () -> {
-                    try {
-                        long yesterday = priceIndex.day(System.currentTimeMillis()) - 1;
-                        for (long d = yesterday - 13; d <= yesterday; d++) {
-                            priceIndex.update(d);
-                        }
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("Could not work out the price index", e);
-                    }
-                };
-                accounts.async(index::run, () -> { });
-                accounts.every(3_600_000, index);
+                startMarket(store, settings);
             }
             if (settings.landEnabled()) {
                 LandStore landStore = new LandStore(store);
                 landStore.migrate();
                 land = new Land(this, landStore, settings.land());
                 land.load();
-                accounts.every(600_000, () -> {
-                    try {
-                        land.collect();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("Could not collect land tax", e);
-                    }
-                });
+                accounts.every(600_000, "collect land tax", land::collect);
             }
             if (settings.shopsEnabled()) {
                 ShopStore shopStore = new ShopStore(store);
@@ -144,79 +107,15 @@ public final class BallastPlugin extends JavaPlugin {
                 tuningStore.migrate();
                 tuning = new Tuning(this, tuningStore, settings.tuning());
                 tuning.reload();
-                accounts.every(60_000, () -> {
-                    try {
-                        tuning.reload();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("Could not read tuning values", e);
-                    }
-                });
-                accounts.every(600_000, () -> {
-                    try {
-                        tuning.daily();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("Could not run the daily tuning", e);
-                    }
-                });
+                accounts.every(60_000, "read tuning values", tuning::reload);
+                accounts.every(600_000, "run the daily tuning", tuning::daily);
             }
-            LedgerWatcher watcher = new LedgerWatcher(accounts, this::messages, settings.serverName());
-            accounts.every(WATCH_MILLIS, watcher);
-            signals = new Signals(this, settings.serverName());
-            signals.on(Signals.LEDGER, watcher);
-            store.afterMoney(() -> signals.send(Signals.LEDGER));
-            if (tuning != null) {
-                signals.on(Signals.TUNING, () -> {
-                    try {
-                        tuning.reload();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
-            }
-            connectSignals();
-            webStore = new sh.aki.ballast.core.web.WebStore(store);
+            startSignals(store, settings);
+            webStore = new WebStore(store);
             webStore.migrate();
-            accounts.every(3_600_000, () -> {
-                try {
-                    webStore.forget();
-                } catch (java.sql.SQLException e) {
-                    throw new IllegalStateException(e);
-                }
-            });
+            accounts.every(3_600_000, "forget old sign-ins", webStore::forget);
             if (settings.jobs()) {
-                if (!new java.io.File(getDataFolder(), "jobs.yml").exists()) {
-                    saveResource("jobs.yml", false);
-                }
-                JobStore jobStore = new JobStore(store, java.time.ZoneId.systemDefault());
-                jobStore.migrate();
-                jobs = new JobService(this, jobStore, JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")),
-                        settings.maxJobs(), settings.hourlyIncome());
-                sh.aki.ballast.core.jobs.BoostStore boostStore = new sh.aki.ballast.core.jobs.BoostStore(store);
-                boostStore.migrate();
-                boosts = new Boosts(this, boostStore);
-                boosts.reload();
-                Boosts b = boosts;
-                signals.on(Signals.BOOSTS, () -> {
-                    try {
-                        b.reload();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
-                accounts.every(30_000, () -> {
-                    try {
-                        boosts.reload();
-                    } catch (java.sql.SQLException e) {
-                        throw new IllegalStateException("Could not read pay events", e);
-                    }
-                });
-                if (getConfig().getBoolean("quests.enabled", true)) {
-                    sh.aki.ballast.core.jobs.QuestStore questStore = new sh.aki.ballast.core.jobs.QuestStore(store);
-                    questStore.migrate();
-                    questStore.forget(java.time.LocalDate.now().toEpochDay() - 14);
-                    quests = new Quests(this, jobs, questStore, Quests.Settings.from(getConfig()
-                            .getConfigurationSection("quests")));
-                }
+                startJobs(store, settings);
             }
         } catch (Exception e) {
             getLogger().log(Level.SEVERE, "Could not start: check storage in config.yml", e);
@@ -225,10 +124,7 @@ public final class BallastPlugin extends JavaPlugin {
         }
 
         startHousekeeping();
-        getServer().getPluginManager().registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
-        getServer().getPluginManager().registerEvents(new Menu.Clicks(), this);
-        death = new DeathListener(this, DeathListener.Settings.of(getConfig()));
-        getServer().getPluginManager().registerEvents(death, this);
+        registerListeners();
         // After /reload or a late load, players already here need their accounts too.
         for (Player p : Bukkit.getOnlinePlayers()) {
             accounts.async(() -> {
@@ -241,88 +137,183 @@ public final class BallastPlugin extends JavaPlugin {
                 }
             }, () -> { });
         }
+        startDiscord();
+        startPlaceholders();
+        startWeb();
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> registerCommands(event.registrar()));
+        if (getServer().getPluginManager().getPlugin("Vault") != null
+                || getServer().getPluginManager().getPlugin("VaultUnlocked") != null) {
+            getServer().getServicesManager().register(Economy.class,
+                    new VaultEconomy(this), this, ServicePriority.High);
+            getLogger().info("Other plugins can use the money through Vault.");
+        }
+        getLogger().info("Ballast Economy " + getPluginMeta().getVersion() + " is ready (server "
+                + settings.serverName() + ", " + settings.database().dialect().name().toLowerCase(Locale.ROOT) + ").");
+    }
+
+    /** The market, buy orders, auctions and the price index. */
+    private void startMarket(EconomyStore store, PluginSettings settings) throws SQLException {
+        MarketStore marketStore = new MarketStore(store);
+        marketStore.migrate();
+        market = new Market(this, marketStore, settings.market());
+        accounts.every(60_000, "close expired listings", market::expire);
+        if (settings.ordersEnabled()) {
+            OrderStore orderStore = new OrderStore(store, marketStore);
+            orderStore.migrate();
+            orders = new Orders(this, orderStore, settings.orders());
+            accounts.every(60_000, "close expired buy orders", orders::expire);
+        }
+        AuctionStore auctionStore = new AuctionStore(store, marketStore);
+        // Made even with auctions off, so every server sharing the database works out prices from the same sales.
+        auctionStore.migrate();
+        if (settings.auctionsEnabled()) {
+            auctions = new Auctions(this, auctionStore, settings.auctions());
+            accounts.every(10_000, "end auctions", auctions::settle);
+        }
+        priceIndex = new PriceIndex(store, ZoneId.systemDefault());
+        priceIndex.migrate();
+        // The last two weeks, in case a day was missed or sales came in late from another server.
+        Accounts.SqlTask index = () -> {
+            long yesterday = priceIndex.day(System.currentTimeMillis()) - 1;
+            for (long d = yesterday - 13; d <= yesterday; d++) {
+                priceIndex.update(d);
+            }
+        };
+        accounts.async(index, () -> { });
+        accounts.every(3_600_000, "work out the price index", index);
+    }
+
+    /** Hearing about changes on other servers: the ledger watcher, and quick signals over Redis or the proxy. */
+    private void startSignals(EconomyStore store, PluginSettings settings) throws SQLException {
+        LedgerWatcher watcher = new LedgerWatcher(accounts, this::messages, settings.serverName());
+        accounts.every(WATCH_MILLIS, watcher);
+        signals = new Signals(this, settings.serverName());
+        signals.on(Signals.LEDGER, watcher);
+        store.afterMoney(() -> signals.send(Signals.LEDGER));
+        if (tuning != null) {
+            signals.on(Signals.TUNING, () -> {
+                try {
+                    tuning.reload();
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        }
+        connectSignals();
+    }
+
+    /** Jobs, pay events and quests. After the signals, which pay events listen to. */
+    private void startJobs(EconomyStore store, PluginSettings settings) throws Exception {
+        File file = new File(getDataFolder(), "jobs.yml");
+        if (!file.exists()) {
+            saveResource("jobs.yml", false);
+        }
+        JobStore jobStore = new JobStore(store, ZoneId.systemDefault());
+        jobStore.migrate();
+        jobs = new JobService(this, jobStore, JobsConfig.load(file), settings.maxJobs(), settings.hourlyIncome());
+        BoostStore boostStore = new BoostStore(store);
+        boostStore.migrate();
+        Boosts b = new Boosts(this, boostStore);
+        boosts = b;
+        b.reload();
+        signals.on(Signals.BOOSTS, () -> {
+            try {
+                b.reload();
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        accounts.every(30_000, "read pay events", b::reload);
+        if (getConfig().getBoolean("quests.enabled", true)) {
+            QuestStore questStore = new QuestStore(store);
+            questStore.migrate();
+            questStore.forget(LocalDate.now().toEpochDay() - 14);
+            quests = new Quests(this, jobs, questStore, Quests.Settings.from(getConfig()
+                    .getConfigurationSection("quests")));
+        }
+    }
+
+    private void registerListeners() {
+        var pm = getServer().getPluginManager();
+        pm.registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
+        pm.registerEvents(new Menu.Clicks(), this);
+        death = new DeathListener(this, DeathListener.Settings.of(getConfig()));
+        pm.registerEvents(death, this);
         if (shops != null) {
-            getServer().getPluginManager().registerEvents(new ShopListener(this, shops), this);
+            pm.registerEvents(new ShopListener(this, shops), this);
         }
         if (land != null) {
-            getServer().getPluginManager().registerEvents(new LandListener(this, land), this);
+            pm.registerEvents(new LandListener(this, land), this);
             getServer().getScheduler().runTaskTimer(this, land::draw, 20, 10);
-            if (getServer().getPluginManager().getPlugin("BlueMap") != null && getConfig().getBoolean("land.bluemap", true)) {
+            if (pm.getPlugin("BlueMap") != null && getConfig().getBoolean("land.bluemap", true)) {
                 LandMap map = new LandMap(this, land);
                 map.start();
                 landMap = map;
                 getLogger().info("Showing land on BlueMap.");
             }
         }
-        startDiscord();
-        if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            Placeholders p = new Placeholders(this);
-            p.register();
-            getServer().getPluginManager().registerEvents(p, this);
-            Accounts.SqlTask refresh = p::refresh;
-            accounts.async(refresh, () -> { });
-            accounts.every(Placeholders.REFRESH_MILLIS, () -> {
-                try {
-                    p.refresh();
-                } catch (java.sql.SQLException e) {
-                    throw new IllegalStateException("Could not read values for placeholders", e);
-                }
-            });
-            placeholders = p;
-            getLogger().info("Placeholders: %ballast_...% for PlaceholderAPI.");
-        }
         trades = new Trades(this);
-        getServer().getPluginManager().registerEvents(trades, this);
+        pm.registerEvents(trades, this);
         if (jobs != null) {
-            getServer().getPluginManager().registerEvents(new JobListener(this, jobs), this);
+            pm.registerEvents(new JobListener(this, jobs), this);
             Bukkit.getScheduler().runTaskTimer(this, jobs::flush, PAY_TICKS, PAY_TICKS);
             Bukkit.getScheduler().runTaskTimer(this, () -> jobs.feedback().tick(), 20, 20);
             if (quests != null) {
                 Bukkit.getScheduler().runTaskTimer(this, quests::tick, 1200, 1200);
             }
         }
-        if (getConfig().getBoolean("web.enabled", false)) {
-            Web.Settings ws = new Web.Settings(true, getConfig().getString("web.bind", "127.0.0.1"),
-                    getConfig().getInt("web.port", 8130), getConfig().getString("web.url", ""));
-            try {
-                web = new Web(this, webStore, ws);
-                web.start();
-            } catch (java.io.IOException e) {
-                getLogger().log(Level.SEVERE, "Could not start the web pages on port " + ws.port(), e);
-                web = null;
-            }
+    }
+
+    private void startPlaceholders() {
+        if (getServer().getPluginManager().getPlugin("PlaceholderAPI") == null) {
+            return;
         }
-        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
-            new EconomyCommands(this).register(event.registrar());
-            new WebCommand(this).register(event.registrar());
-            if (jobs != null) {
-                new JobCommands(this).register(event.registrar());
-            }
-            if (market != null) {
-                new MarketCommands(this).register(event.registrar());
-            }
-            if (shops != null) {
-                new ShopCommands(this).register(event.registrar());
-            }
-            if (land != null) {
-                new LandCommands(this, land).register(event.registrar());
-            }
-            if (auctions != null) {
-                new AuctionCommands(this, auctions).register(event.registrar());
-            }
-            if (orders != null) {
-                new OrderCommands(this, orders).register(event.registrar());
-            }
-            new TradeCommands(this, trades).register(event.registrar());
-        });
-        if (getServer().getPluginManager().getPlugin("Vault") != null
-                || getServer().getPluginManager().getPlugin("VaultUnlocked") != null) {
-            getServer().getServicesManager().register(net.milkbowl.vault.economy.Economy.class,
-                    new VaultEconomy(this), this, ServicePriority.High);
-            getLogger().info("Other plugins can use the money through Vault.");
+        Placeholders p = new Placeholders(this);
+        p.register();
+        getServer().getPluginManager().registerEvents(p, this);
+        accounts.async(p::refresh, () -> { });
+        accounts.every(Placeholders.REFRESH_MILLIS, "read values for placeholders", p::refresh);
+        placeholders = p;
+        getLogger().info("Placeholders: %ballast_...% for PlaceholderAPI.");
+    }
+
+    private void startWeb() {
+        if (!getConfig().getBoolean("web.enabled", false)) {
+            return;
         }
-        getLogger().info("Ballast Economy " + getPluginMeta().getVersion() + " is ready (server "
-                + settings.serverName() + ", " + settings.database().dialect().name().toLowerCase(java.util.Locale.ROOT) + ").");
+        Web.Settings ws = new Web.Settings(true, getConfig().getString("web.bind", "127.0.0.1"),
+                getConfig().getInt("web.port", 8130), getConfig().getString("web.url", ""));
+        try {
+            web = new Web(this, webStore, ws);
+            web.start();
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Could not start the web pages on port " + ws.port(), e);
+            web = null;
+        }
+    }
+
+    private void registerCommands(Commands registrar) {
+        new EconomyCommands(this).register(registrar);
+        new WebCommand(this).register(registrar);
+        if (jobs != null) {
+            new JobCommands(this).register(registrar);
+        }
+        if (market != null) {
+            new MarketCommands(this).register(registrar);
+        }
+        if (shops != null) {
+            new ShopCommands(this).register(registrar);
+        }
+        if (land != null) {
+            new LandCommands(this, land).register(registrar);
+        }
+        if (auctions != null) {
+            new AuctionCommands(this, auctions).register(registrar);
+        }
+        if (orders != null) {
+            new OrderCommands(this, orders).register(registrar);
+        }
+        new TradeCommands(this, trades).register(registrar);
     }
 
     @Override
@@ -353,7 +344,7 @@ public final class BallastPlugin extends JavaPlugin {
             if (quests != null) {
                 try {
                     quests.saveAll();
-                } catch (java.sql.SQLException e) {
+                } catch (SQLException e) {
                     getLogger().log(Level.WARNING, "Could not save quest progress", e);
                 }
             }
@@ -399,7 +390,7 @@ public final class BallastPlugin extends JavaPlugin {
                 orders.settings(settings.orders());
             }
             if (jobs != null) {
-                jobs.configure(JobsConfig.load(new java.io.File(getDataFolder(), "jobs.yml")), settings.maxJobs(),
+                jobs.configure(JobsConfig.load(new File(getDataFolder(), "jobs.yml")), settings.maxJobs(),
                         settings.hourlyIncome());
             }
             return true;
@@ -413,7 +404,7 @@ public final class BallastPlugin extends JavaPlugin {
         return accounts;
     }
 
-    sh.aki.ballast.core.web.WebStore webStore() {
+    WebStore webStore() {
         return webStore;
     }
 
@@ -423,7 +414,7 @@ public final class BallastPlugin extends JavaPlugin {
     }
 
     private void connectSignals() {
-        String type = getConfig().getString("messaging.type", "auto").toLowerCase(java.util.Locale.ROOT);
+        String type = getConfig().getString("messaging.type", "auto").toLowerCase(Locale.ROOT);
         String host = getConfig().getString("messaging.redis.host", "").trim();
         if (type.equals("redis") || type.equals("auto") && !host.isEmpty()) {
             try {
@@ -456,9 +447,9 @@ public final class BallastPlugin extends JavaPlugin {
      * minutes after start, away from the busy start-up.
      */
     private void startHousekeeping() {
-        java.util.Set<String> tables = new java.util.HashSet<>();
+        Set<String> tables = new HashSet<>();
         if (market != null) {
-            tables.addAll(java.util.List.of("mail", "listings", "auctions"));
+            tables.addAll(List.of("mail", "listings", "auctions"));
         }
         if (orders != null) {
             tables.add("orders");
@@ -466,8 +457,8 @@ public final class BallastPlugin extends JavaPlugin {
         if (boosts != null) {
             tables.add("boosts");
         }
-        sh.aki.ballast.core.Housekeeping h = new sh.aki.ballast.core.Housekeeping(accounts.store());
-        housekeeping = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+        Housekeeping h = new Housekeeping(accounts.store());
+        housekeeping = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "Ballast housekeeping");
             t.setDaemon(true);
             return t;
@@ -481,7 +472,7 @@ public final class BallastPlugin extends JavaPlugin {
             } catch (Exception e) {
                 getLogger().log(Level.WARNING, "Housekeeping failed; it will try again tomorrow", e);
             }
-        }, 10, 24 * 60, java.util.concurrent.TimeUnit.MINUTES);
+        }, 10, 24 * 60, TimeUnit.MINUTES);
     }
 
     /** Starts posting to Discord, or takes new settings; on start and reload. */
@@ -507,7 +498,7 @@ public final class BallastPlugin extends JavaPlugin {
     }
 
     /** Null when the market is off. */
-    sh.aki.ballast.core.market.PriceIndex priceIndex() {
+    PriceIndex priceIndex() {
         return priceIndex;
     }
 
@@ -540,7 +531,7 @@ public final class BallastPlugin extends JavaPlugin {
      */
     double fee(double configured) {
         Tuning t = tuning;
-        double x = t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.FEES);
+        double x = t == null ? 1.0 : t.value(Tuner.FEES);
         return Math.min(0.9, configured * x);
     }
 

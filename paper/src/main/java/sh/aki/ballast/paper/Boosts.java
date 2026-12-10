@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import sh.aki.ballast.core.jobs.Boost;
 import sh.aki.ballast.core.jobs.BoostStore;
@@ -81,7 +82,7 @@ final class Boosts {
         }
     }
 
-    String what(org.bukkit.command.CommandSender to, Boost b) {
+    String what(CommandSender to, Boost b) {
         Messages m = plugin.messages();
         if (b.job() == null) {
             return m.raw(m.language(to), "boost.all-jobs");

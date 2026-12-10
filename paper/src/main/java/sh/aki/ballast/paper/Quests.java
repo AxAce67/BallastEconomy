@@ -27,6 +27,7 @@ import sh.aki.ballast.core.jobs.Membership;
 import sh.aki.ballast.core.jobs.Quest;
 import sh.aki.ballast.core.jobs.QuestPlanner;
 import sh.aki.ballast.core.jobs.QuestStore;
+import sh.aki.ballast.core.tuning.Tuner;
 
 /**
  * Daily and weekly quests. A player's quests are made the first time they play in a period, from the jobs they
@@ -108,7 +109,7 @@ final class Quests {
     /** Pay for an hour of steady work in a job, tuning included and events not. */
     private double moneyPerHour(Job job) {
         Tuning t = plugin.tuning();
-        double tuned = t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.jobKey(job.id()));
+        double tuned = t == null ? 1.0 : t.value(Tuner.jobKey(job.id()));
         return jobs.hourly() * tuned;
     }
 

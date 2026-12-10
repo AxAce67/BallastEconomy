@@ -1,5 +1,6 @@
 package sh.aki.ballast.paper;
 
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,6 +11,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import sh.aki.ballast.core.Money;
+import sh.aki.ballast.core.market.MarketStore;
 import sh.aki.ballast.core.market.PriceHistory;
 
 /** A bar chart of what an item sold for: nine days or nine weeks, five rows high. */
@@ -24,7 +26,7 @@ final class PriceMenu {
 
     PriceMenu(BallastPlugin plugin) {
         this.plugin = plugin;
-        this.history = new PriceHistory(plugin.accounts().store(), java.time.ZoneId.systemDefault());
+        this.history = new PriceHistory(plugin.accounts().store(), ZoneId.systemDefault());
     }
 
     void open(Player p, ItemStack item, boolean weeks) {
@@ -82,7 +84,7 @@ final class PriceMenu {
         icon.editMeta(meta -> meta.lore(summary.stream().map(MarketMenu::plain).toList()));
         menu.set(49, icon, null);
         menu.set(51, MarketMenu.button(Material.SPYGLASS, m.get(p, "price.listings")),
-                c -> new MarketMenu(plugin).browse(p, new MarketMenu.View(0, sh.aki.ballast.core.market.MarketStore
+                c -> new MarketMenu(plugin).browse(p, new MarketMenu.View(0, MarketStore
                         .Sort.CHEAPEST, Items.key(item), null)));
         p.openInventory(menu.getInventory());
     }

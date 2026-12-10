@@ -1,9 +1,11 @@
 package sh.aki.ballast.paper;
 
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -115,7 +117,7 @@ final class TradeSession {
         long have = 0;
         try {
             have = plugin.accounts().balance(s.player.getUniqueId()).map(Money::amount).orElse(0L);
-        } catch (java.sql.SQLException e) {
+        } catch (SQLException e) {
             // The balance is in memory for players here; a failure only means no cap this time.
         }
         long next = Math.max(0, Math.min(have, s.money + change));
@@ -279,7 +281,7 @@ final class TradeSession {
             return;
         }
         String encoded = Items.encode(item);
-        java.util.UUID id = player.getUniqueId();
+        UUID id = player.getUniqueId();
         plugin.accounts().async(() -> market.store().send(id, encoded, "trade"), () -> { });
     }
 

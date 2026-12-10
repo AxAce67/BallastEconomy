@@ -134,7 +134,7 @@ public final class OrderStore {
                 }
             }
             long total = o.unit().amount() * count;
-            long fee = Math.min(total, (long) Math.floor(total * salesFee));
+            long fee = Money.cut(total, salesFee);
             String what = o.name() + " ×" + count;
             if (total - fee > 0) {
                 Status s = tx.deposit(seller, Money.of(total - fee), Reason.MARKET, what);

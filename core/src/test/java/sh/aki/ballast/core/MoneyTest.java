@@ -27,4 +27,12 @@ class MoneyTest {
         assertThrows(ArithmeticException.class, () -> Money.of(Long.MAX_VALUE).plus(Money.of(1)));
         assertTrue(Money.of(Long.MAX_VALUE).covers(Money.of(1)));
     }
+
+    @Test
+    void cutsRoundDownAndStayWithinTheWhole() {
+        assertEquals(4, Money.cut(99, 0.05));
+        assertEquals(0, Money.cut(19, 0.05));
+        assertEquals(10, Money.cut(10, 1.5));
+        assertEquals(0, Money.cut(10, -0.1));
+    }
 }

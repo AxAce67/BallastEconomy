@@ -10,7 +10,7 @@ const link = bot => new Promise(ok => {
 const alice = await join('Alice', { locale: 'ja_jp' });
 const bob = await join('Bob');
 await wait(1000);
-run('op Alice'); run('ballast set Alice 5000'); run('ballast set Bob 300');
+run('op Alice'); run('deop Bob'); run('ballast set Alice 5000'); run('ballast set Bob 300');
 alice.chat('/jobs join miner'); bob.chat('/jobs join digger');
 alice.chat('/pay Bob 120'); await wait(800);
 run('give Bob diamond 3'); await wait(800);

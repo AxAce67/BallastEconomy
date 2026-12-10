@@ -3,10 +3,18 @@ package sh.aki.ballast.paper;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.messaging.PluginMessageListener;
+import redis.clients.jedis.DefaultJedisClientConfig;
+import redis.clients.jedis.HostAndPort;
+import redis.clients.jedis.JedisPooled;
+import redis.clients.jedis.JedisPubSub;
 
 /**
  * Quick word between servers that something changed ("money moved", "tuning changed"), so the others read the
@@ -34,10 +42,10 @@ final class Signals {
     private final String server;
     private final Map<String, Runnable> handlers = new ConcurrentHashMap<>();
     private final Map<String, Long> lastSent = new ConcurrentHashMap<>();
-    private final Map<String, java.util.concurrent.atomic.AtomicBoolean> trailing = new ConcurrentHashMap<>();
-    private final Map<String, java.util.concurrent.atomic.AtomicBoolean> queued = new ConcurrentHashMap<>();
-    private final java.util.concurrent.ScheduledExecutorService timer =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+    private final Map<String, AtomicBoolean> trailing = new ConcurrentHashMap<>();
+    private final Map<String, AtomicBoolean> queued = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService timer =
+            Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "Ballast signals");
                 t.setDaemon(true);
                 return t;
@@ -74,13 +82,13 @@ final class Signals {
         long now = System.currentTimeMillis();
         Long last = lastSent.get(topic);
         if (last != null && now - last < QUIET_MILLIS) {
-            var pending = trailing.computeIfAbsent(topic, k -> new java.util.concurrent.atomic.AtomicBoolean());
+            var pending = trailing.computeIfAbsent(topic, k -> new AtomicBoolean());
             if (pending.compareAndSet(false, true)) {
                 timer.schedule(() -> {
                     pending.set(false);
                     lastSent.put(topic, System.currentTimeMillis());
                     publish(topic);
-                }, QUIET_MILLIS - (now - last), java.util.concurrent.TimeUnit.MILLISECONDS);
+                }, QUIET_MILLIS - (now - last), TimeUnit.MILLISECONDS);
             }
             return;
         }
@@ -111,7 +119,7 @@ final class Signals {
             return;
         }
         // Several arriving before the handler gets to run make one run; one arriving after it starts makes another.
-        var q = queued.computeIfAbsent(topic, k -> new java.util.concurrent.atomic.AtomicBoolean());
+        var q = queued.computeIfAbsent(topic, k -> new AtomicBoolean());
         if (q.compareAndSet(false, true)) {
             plugin.accounts().async(() -> {
                 q.set(false);
@@ -179,22 +187,22 @@ final class Signals {
 
     static final class Redis implements Link {
 
-        private final redis.clients.jedis.JedisPooled pool;
+        private final JedisPooled pool;
         private final String channel;
         private final Thread listener;
-        private final redis.clients.jedis.JedisPubSub sub;
+        private final JedisPubSub sub;
         private volatile boolean open = true;
 
         Redis(BallastPlugin plugin, Signals signals, String host, int port, String password, String channel) {
-            redis.clients.jedis.DefaultJedisClientConfig.Builder config = redis.clients.jedis.DefaultJedisClientConfig
+            DefaultJedisClientConfig.Builder config = DefaultJedisClientConfig
                     .builder().clientName("ballast").timeoutMillis(5_000);
             if (!password.isEmpty()) {
                 config.password(password);
             }
-            this.pool = new redis.clients.jedis.JedisPooled(new redis.clients.jedis.HostAndPort(host, port),
+            this.pool = new JedisPooled(new HostAndPort(host, port),
                     config.build());
             this.channel = channel;
-            this.sub = new redis.clients.jedis.JedisPubSub() {
+            this.sub = new JedisPubSub() {
                 @Override
                 public void onMessage(String ch, String message) {
                     signals.received(message);

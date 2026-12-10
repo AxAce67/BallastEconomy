@@ -1,5 +1,6 @@
 package sh.aki.ballast.paper;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -7,12 +8,14 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.Reason;
@@ -155,7 +158,7 @@ final class TuneCommands {
         });
     }
 
-    private void money(CommandSender s, Tuning t) throws java.sql.SQLException {
+    private void money(CommandSender s, Tuning t) throws SQLException {
         long week = System.currentTimeMillis() - 7 * 86_400_000L;
         Flows f = t.store().flows(week);
         Accounts a = plugin.accounts();
@@ -218,7 +221,7 @@ final class TuneCommands {
         plugin.accounts().async(() -> w.run(t), () -> msg(s, "error"));
     }
 
-    private void msg(CommandSender s, String key, net.kyori.adventure.text.minimessage.tag.resolver.TagResolver... r) {
+    private void msg(CommandSender s, String key, TagResolver... r) {
         plugin.messages().send(s, key, r);
     }
 
@@ -228,6 +231,6 @@ final class TuneCommands {
 
     private int run(CommandContext<CommandSourceStack> c, Consumer<CommandSender> action) {
         action.accept(c.getSource().getSender());
-        return com.mojang.brigadier.Command.SINGLE_SUCCESS;
+        return Command.SINGLE_SUCCESS;
     }
 }

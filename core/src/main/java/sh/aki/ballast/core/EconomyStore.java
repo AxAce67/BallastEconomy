@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 
@@ -422,7 +423,7 @@ public final class EconomyStore {
     }
 
     /** Runs {@code work} in a transaction, committed when {@code keep} says so, and retried if it collided. */
-    private <T> T inTransaction(Work<T> work, java.util.function.Predicate<T> keep) throws SQLException {
+    private <T> T inTransaction(Work<T> work, Predicate<T> keep) throws SQLException {
         for (int attempt = 1; ; attempt++) {
             try (Connection c = db.getConnection()) {
                 c.setAutoCommit(false);
@@ -463,7 +464,7 @@ public final class EconomyStore {
      * Runs other work (a job payout, a sale) in one transaction with the money it moves: both happen or neither.
      * Committed when {@code keep} says so. Retried from the start if it collided with other work.
      */
-    public <T> T transaction(TxWork<T> work, java.util.function.Predicate<T> keep) throws SQLException {
+    public <T> T transaction(TxWork<T> work, Predicate<T> keep) throws SQLException {
         return inTransaction(c -> work.run(new Tx(c)), keep);
     }
 

@@ -3,11 +3,15 @@ package sh.aki.ballast.paper;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /** Opens each player's account while they connect (off the main thread), so it is ready when they arrive. */
 final class JoinListener implements Listener {
@@ -47,13 +51,13 @@ final class JoinListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+    void onJoin(PlayerJoinEvent event) {
         if (market != null) {
             market.remind(event.getPlayer());
         }
         if (quests != null) {
-            org.bukkit.entity.Player p = event.getPlayer();
-            org.bukkit.Bukkit.getScheduler().runTaskLater(org.bukkit.plugin.java.JavaPlugin.getPlugin(BallastPlugin.class),
+            Player p = event.getPlayer();
+            Bukkit.getScheduler().runTaskLater(JavaPlugin.getPlugin(BallastPlugin.class),
                     () -> quests.greet(p), 60);
         }
     }

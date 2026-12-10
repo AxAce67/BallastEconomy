@@ -8,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -69,7 +70,7 @@ final class Menu implements InventoryHolder {
         }
 
         @EventHandler
-        void onClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        void onClose(InventoryCloseEvent event) {
             if (event.getInventory().getHolder(false) instanceof Menu menu && menu.onClose != null) {
                 menu.onClose.run();
             }

@@ -8,6 +8,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -153,7 +154,7 @@ final class JobsMenu {
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
     }
 
-    private net.kyori.adventure.text.minimessage.tag.resolver.TagResolver job(Player player, Job job) {
+    private TagResolver job(Player player, Job job) {
         return Placeholder.unparsed("job", job.name(plugin.messages().language(player)));
     }
 }

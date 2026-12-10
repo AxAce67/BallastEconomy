@@ -77,6 +77,11 @@ final class Accounts {
         }
     }
 
+    /** Only what is in memory: never touches the database, so safe on the main thread. */
+    Optional<Money> cached(UUID id) {
+        return Optional.ofNullable(online.get(id));
+    }
+
     /** The balance; from memory for players on this server, otherwise from the database. Blocks for others. */
     Optional<Money> balance(UUID id) throws SQLException {
         Money known = online.get(id);
@@ -91,6 +96,19 @@ final class Accounts {
             } catch (Exception e) {
                 log.log(Level.SEVERE, "Database work failed", e);
                 onError.run();
+            }
+        });
+    }
+
+    /** Database work every {@code millis} on the worker; failures are logged as "Could not {@code what}". */
+    void every(long millis, String what, SqlTask task) {
+        every(millis, () -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException("Could not " + what, e);
             }
         });
     }

@@ -2,6 +2,7 @@ package sh.aki.ballast.paper;
 
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -204,7 +205,7 @@ final class MarketMenu {
         ItemStack item = new ItemStack(type);
         item.editMeta(meta -> {
             meta.displayName(plain(name));
-            meta.lore(java.util.Arrays.stream(lore).map(MarketMenu::plain).toList());
+            meta.lore(Arrays.stream(lore).map(MarketMenu::plain).toList());
         });
         return item;
     }

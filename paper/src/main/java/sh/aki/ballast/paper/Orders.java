@@ -1,6 +1,7 @@
 package sh.aki.ballast.paper;
 
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -251,7 +252,7 @@ final class Orders {
                 return;
             }
             long total = o.unit().amount() * count;
-            Money got = Money.of(total - (long) Math.floor(total * fee));
+            Money got = Money.of(total - Money.cut(total, fee));
             a.refresh(me);
             String what = o.name() + " ×" + count;
             m.send(player, "order.fill.done", Placeholder.unparsed("item", what),
@@ -287,7 +288,7 @@ final class Orders {
     }
 
     /** Closes orders past their time (from any server) and tells buyers who are here. Worker thread. */
-    void expire() throws java.sql.SQLException {
+    void expire() throws SQLException {
         for (BuyOrder o : store.expire(100)) {
             plugin.accounts().refresh(o.buyer());
             Player buyer = Bukkit.getPlayer(o.buyer());

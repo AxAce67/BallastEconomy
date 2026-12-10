@@ -6,14 +6,17 @@ import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import sh.aki.ballast.core.land.Claim;
+import sh.aki.ballast.core.land.Plot;
 import sh.aki.ballast.core.land.Role;
 
 /** /land and its parts. Most of it is also in the menu. */
@@ -86,7 +89,7 @@ final class LandCommands {
                         .executes(c -> player(c, p -> land.buy(p, true))))
                 .then(Commands.literal("collect").requires(s -> s.getSender().hasPermission("ballast.land.admin"))
                         .executes(c -> {
-                            org.bukkit.command.CommandSender s = c.getSource().getSender();
+                            CommandSender s = c.getSource().getSender();
                             plugin.accounts().async(() -> {
                                 land.collect();
                                 plugin.messages().send(s, "land.tax.collected");
@@ -99,7 +102,7 @@ final class LandCommands {
                 .build(), "Land protection", List.of("claim"));
     }
 
-    private com.mojang.brigadier.tree.LiteralCommandNode<CommandSourceStack> role(String name, Role role) {
+    private LiteralCommandNode<CommandSourceStack> role(String name, Role role) {
         RequiredArgumentBuilder<CommandSourceStack, String> arg = Commands.argument("player",
                 StringArgumentType.word()).suggests((c, b) -> {
                     String typed = b.getRemainingLowerCase();
@@ -133,8 +136,8 @@ final class LandCommands {
         }
     }
 
-    private void inPlot(Player p, Consumer<sh.aki.ballast.core.land.Plot> then) {
-        sh.aki.ballast.core.land.Plot pl = deals.plotAt(p.getLocation());
+    private void inPlot(Player p, Consumer<Plot> then) {
+        Plot pl = deals.plotAt(p.getLocation());
         if (pl == null) {
             plugin.messages().send(p, "plot.not-here");
         } else {

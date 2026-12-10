@@ -1,6 +1,8 @@
 package sh.aki.ballast.paper;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -108,7 +110,7 @@ final class WebApi {
         };
     }
 
-    private List<Map<String, Object>> mail(java.util.UUID player) throws SQLException {
+    private List<Map<String, Object>> mail(UUID player) throws SQLException {
         Market m = plugin.market();
         List<Map<String, Object>> out = new ArrayList<>();
         if (m != null) {
@@ -119,7 +121,7 @@ final class WebApi {
         return out;
     }
 
-    private List<Map<String, Object>> mine(java.util.UUID player) throws SQLException {
+    private List<Map<String, Object>> mine(UUID player) throws SQLException {
         Market m = plugin.market();
         List<Map<String, Object>> out = new ArrayList<>();
         if (m != null) {
@@ -276,7 +278,7 @@ final class WebApi {
         if (!key.matches("[a-z0-9_:.\\-]{1,64}")) {
             return Map.of("days", List.of());
         }
-        PriceHistory h = new PriceHistory(economy(), java.time.ZoneId.systemDefault());
+        PriceHistory h = new PriceHistory(economy(), ZoneId.systemDefault());
         List<Map<String, Object>> days = new ArrayList<>();
         for (PriceHistory.Point p : h.history(key, 30, 1)) {
             days.add(Map.of("from", p.from().toString(), "sold", p.sold(),
@@ -368,7 +370,7 @@ final class WebApi {
             List<Map<String, Object>> points = new ArrayList<>();
             if (index != null) {
                 for (var p : index.recent(60)) {
-                    points.add(Map.of("day", java.time.LocalDate.ofEpochDay(p.day()).toString(), "value", p.value(),
+                    points.add(Map.of("day", LocalDate.ofEpochDay(p.day()).toString(), "value", p.value(),
                             "items", p.items(), "sales", p.sales()));
                 }
             }

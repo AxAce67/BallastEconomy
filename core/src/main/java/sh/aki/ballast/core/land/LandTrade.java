@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -147,7 +148,7 @@ public final class LandTrade {
                 ps.setLong(1, c.id());
                 ps.executeUpdate();
             }
-            long cut = Math.min(price.amount(), (long) Math.floor(price.amount() * fee));
+            long cut = Money.cut(price.amount(), fee);
             Status s = Status.OK;
             if (price.amount() - cut > 0) {
                 s = tx.transfer(buyer, c.owner(), Money.of(price.amount() - cut), Reason.LAND, "land:" + c.id());
@@ -321,7 +322,7 @@ public final class LandTrade {
 
     /** For tests and the land menu: plots by land. */
     public static Map<Long, List<Plot>> byClaim(List<Plot> all) {
-        Map<Long, List<Plot>> out = new java.util.HashMap<>();
+        Map<Long, List<Plot>> out = new HashMap<>();
         for (Plot p : all) {
             out.computeIfAbsent(p.claimId(), k -> new ArrayList<>()).add(p);
         }

@@ -1,6 +1,7 @@
 package sh.aki.ballast.paper;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -10,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
@@ -172,7 +174,7 @@ final class Discord {
         Settings s = settings;
         if (Math.abs(weekly) >= s.priceMove()) {
             post(s.adminWebhook(), "discord.prices", Map.of("change", Tuning.percent(weekly),
-                    "index", String.format(java.util.Locale.ROOT, "%.1f", index)));
+                    "index", String.format(Locale.ROOT, "%.1f", index)));
         }
     }
 
@@ -207,11 +209,11 @@ final class Discord {
         footer.addProperty("text", plugin.serverName());
         embed.add("footer", footer);
         JsonObject body = new JsonObject();
-        com.google.gson.JsonArray embeds = new com.google.gson.JsonArray();
+        JsonArray embeds = new JsonArray();
         embeds.add(embed);
         body.add("embeds", embeds);
         JsonObject mentions = new JsonObject();
-        mentions.add("parse", new com.google.gson.JsonArray());
+        mentions.add("parse", new JsonArray());
         body.add("allowed_mentions", mentions);
         if (!queue.offer(new Post(url, body))) {
             plugin.getLogger().fine("Discord queue full; a post was dropped.");

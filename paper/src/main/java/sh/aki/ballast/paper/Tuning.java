@@ -10,9 +10,11 @@ import java.util.Locale;
 import java.util.Map;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import sh.aki.ballast.core.jobs.Job;
 import sh.aki.ballast.core.jobs.JobStats;
+import sh.aki.ballast.core.market.PriceIndex;
 import sh.aki.ballast.core.tuning.Knob;
 import sh.aki.ballast.core.tuning.LogEntry;
 import sh.aki.ballast.core.tuning.Mode;
@@ -133,7 +135,7 @@ final class Tuning {
      * A stored reason in the reader's language. Reasons are kept as figures ("drift=-0.33;measured=2250;...") or
      * a word ("approved"), never as sentences.
      */
-    String describe(org.bukkit.command.CommandSender to, String reason) {
+    String describe(CommandSender to, String reason) {
         return describe(plugin.messages().language(to), reason);
     }
 
@@ -178,7 +180,7 @@ final class Tuning {
     }
 
     /** A job's name or "land", in the reader's language. */
-    String label(org.bukkit.command.CommandSender p, String key) {
+    String label(CommandSender p, String key) {
         Messages m = plugin.messages();
         return label(m.language(p), key);
     }
@@ -282,7 +284,7 @@ final class Tuning {
             }
             out.addAll(s.tuner().read(stats, planned, jobs.hourly()));
         }
-        sh.aki.ballast.core.market.PriceIndex index = plugin.priceIndex();
+        PriceIndex index = plugin.priceIndex();
         if (index != null) {
             long yesterday = index.day(System.currentTimeMillis()) - 1;
             // Work them out now if the hourly run hasn't yet (it is idempotent).

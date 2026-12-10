@@ -8,8 +8,4 @@ import java.util.UUID;
  */
 public record LedgerEntry(long id, long at, UUID payer, UUID payee, Money amount, Reason reason, String server,
         String note) {
-
-    public boolean involves(UUID player) {
-        return player.equals(payer) || player.equals(payee);
-    }
 }

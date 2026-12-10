@@ -34,16 +34,8 @@ public record Plot(long id, long claimId, String name, String world, int minX, i
         return tenant != null && paidUntil > now;
     }
 
-    public long volume() {
-        return (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-    }
-
     public Plot withId(long newId) {
         return new Plot(newId, claimId, name, world, minX, minY, minZ, maxX, maxY, maxZ, rent, tenant, tenantName,
                 paidUntil);
-    }
-
-    public Plot withTenant(UUID who, String whoName, long until) {
-        return new Plot(id, claimId, name, world, minX, minY, minZ, maxX, maxY, maxZ, rent, who, whoName, until);
     }
 }

@@ -12,8 +12,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import sh.aki.ballast.core.Account;
@@ -159,11 +161,11 @@ final class JobCommands {
         return StringArgumentType.getString(c, "job").toLowerCase(Locale.ROOT);
     }
 
-    private net.kyori.adventure.text.minimessage.tag.resolver.TagResolver name(CommandSender to, Job job) {
+    private TagResolver name(CommandSender to, Job job) {
         return Placeholder.unparsed("job", job.name(plugin.messages().language(to)));
     }
 
-    private int player(CommandContext<CommandSourceStack> c, java.util.function.Consumer<Player> action) {
+    private int player(CommandContext<CommandSourceStack> c, Consumer<Player> action) {
         if (c.getSource().getSender() instanceof Player p) {
             action.accept(p);
         } else {

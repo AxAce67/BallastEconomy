@@ -1,16 +1,20 @@
 package sh.aki.ballast.paper;
 
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import sh.aki.ballast.core.Account;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.Status;
 import sh.aki.ballast.core.market.Listing;
@@ -49,7 +53,7 @@ final class Market {
     }
 
     long listingFee(long price) {
-        return (long) Math.floor(price * listingShare());
+        return Money.cut(price, listingShare());
     }
 
     /** The listing fee share as it is now, with tuning. */
@@ -175,7 +179,7 @@ final class Market {
                                     Placeholder.unparsed("count", Integer.toString(l.amount())));
                             Player seller = Bukkit.getPlayer(l.seller());
                             if (seller != null) {
-                                long fee = (long) Math.floor(l.price().amount() * share);
+                                long fee = Money.cut(l.price().amount(), share);
                                 m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
                                         Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
                             }
@@ -213,7 +217,7 @@ final class Market {
     }
 
     /** Buys for a player who may not be here; the item waits in their mailbox. */
-    Status buyFromWeb(UUID buyer, long id) throws java.sql.SQLException {
+    Status buyFromWeb(UUID buyer, long id) throws SQLException {
         Listing l = store.listing(id);
         if (l == null) {
             return Status.NO_ACCOUNT;
@@ -226,11 +230,11 @@ final class Market {
         Accounts a = plugin.accounts();
         a.refresh(buyer);
         a.refresh(l.seller());
-        told(l, a.store().account(buyer).map(sh.aki.ballast.core.Account::name).orElse("?"));
+        told(l, a.store().account(buyer).map(Account::name).orElse("?"));
         Messages m = plugin.messages();
         Player seller = Bukkit.getPlayer(l.seller());
         if (seller != null) {
-            long fee = (long) Math.floor(l.price().amount() * share);
+            long fee = Money.cut(l.price().amount(), share);
             m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
                     Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
         }
@@ -242,7 +246,7 @@ final class Market {
     }
 
     /** Takes a player's listing down from the web; the item goes back to their mailbox. */
-    boolean cancelFromWeb(UUID seller, long id) throws java.sql.SQLException {
+    boolean cancelFromWeb(UUID seller, long id) throws SQLException {
         return store.cancel(id, seller);
     }
 
@@ -260,7 +264,7 @@ final class Market {
             return "gone";
         }
         ItemStack item = Bukkit.getScheduler().callSyncMethod(plugin, () -> Items.decode(mail.item()))
-                .get(10, java.util.concurrent.TimeUnit.SECONDS);
+                .get(10, TimeUnit.SECONDS);
         if (item == null || item.getType().isAir()) {
             return "gone";
         }
@@ -278,7 +282,7 @@ final class Market {
     }
 
     /** Closes expired listings (from any server) and tells sellers who are here. */
-    void expire() throws java.sql.SQLException {
+    void expire() throws SQLException {
         for (Listing l : store.expire(100)) {
             Player seller = Bukkit.getPlayer(l.seller());
             if (seller != null) {
@@ -398,6 +402,6 @@ final class Market {
 
     static String percent(double share) {
         double p = share * 100;
-        return p == Math.rint(p) ? Long.toString((long) p) : String.format(java.util.Locale.ROOT, "%.1f", p);
+        return p == Math.rint(p) ? Long.toString((long) p) : String.format(Locale.ROOT, "%.1f", p);
     }
 }

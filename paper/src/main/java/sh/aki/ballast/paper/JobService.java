@@ -19,6 +19,7 @@ import sh.aki.ballast.core.jobs.Membership;
 import sh.aki.ballast.core.jobs.Payout;
 import sh.aki.ballast.core.jobs.Payroll;
 import sh.aki.ballast.core.jobs.Reward;
+import sh.aki.ballast.core.tuning.Tuner;
 
 /**
  * Jobs for the players on this server. Earnings are collected in memory on the main thread and paid in batches
@@ -81,7 +82,7 @@ final class JobService {
     /** Money per point in this job at this level. */
     double rate(Job job, int level) {
         Tuning t = plugin.tuning();
-        double tuned = t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.jobKey(job.id()));
+        double tuned = t == null ? 1.0 : t.value(Tuner.jobKey(job.id()));
         Boosts b = plugin.boosts();
         double boosted = b == null ? 1.0 : b.multiplier(job.id());
         return hourly / job.pointsPerHour() * config.leveling().bonus(level) * tuned * boosted;

@@ -1,5 +1,7 @@
 package sh.aki.ballast.paper;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -38,10 +40,10 @@ final class Messages {
                 p.load(new InputStreamReader(in, StandardCharsets.UTF_8));
             }
             // An admin's own file holds only the keys they changed, and wins over ours.
-            java.io.File own = new java.io.File(plugin.getDataFolder(), "lang/" + lang + ".properties");
+            File own = new File(plugin.getDataFolder(), "lang/" + lang + ".properties");
             if (own.isFile()) {
                 Properties mine = new Properties();
-                try (InputStream in = new java.io.FileInputStream(own)) {
+                try (InputStream in = new FileInputStream(own)) {
                     mine.load(new InputStreamReader(in, StandardCharsets.UTF_8));
                 }
                 p.putAll(mine);

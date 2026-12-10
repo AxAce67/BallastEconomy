@@ -6,7 +6,4 @@ out/
 *.iml
 run/
 node_modules/
-dist/
-craftmcp-relay.json
-*.tsbuildinfo
 *.hprof

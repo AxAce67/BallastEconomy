@@ -1,5 +1,6 @@
 package sh.aki.ballast.paper;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -7,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -28,6 +31,7 @@ import sh.aki.ballast.core.land.LandStore;
 import sh.aki.ballast.core.land.LandTrade;
 import sh.aki.ballast.core.land.Plot;
 import sh.aki.ballast.core.land.Role;
+import sh.aki.ballast.core.tuning.Tuner;
 
 /**
  * Land on this server. The index of who owns what lives on the main thread, so protection checks never wait on
@@ -62,8 +66,8 @@ final class Land {
     private final LandStore store;
     private final LandTrade trade;
     private final ClaimIndex index = new ClaimIndex();
-    /** Plots by land, on this server. Main thread. */
-    private final Map<Long, List<Plot>> plots = new HashMap<>();
+    /** Plots by land, on this server. Changed on the main thread; the web pages read it too. */
+    private final Map<Long, List<Plot>> plots = new ConcurrentHashMap<>();
     private final Map<UUID, Selection> selections = new HashMap<>();
     private final Map<UUID, Long> showing = new HashMap<>();
     private final Set<UUID> bypass = new HashSet<>();
@@ -93,7 +97,7 @@ final class Land {
     }
 
     /** Loads this server's land. Blocks; at start-up. */
-    void load() throws java.sql.SQLException {
+    void load() throws SQLException {
         List<Claim> all = store.load(plugin.serverName());
         index.clear();
         for (Claim c : all) {
@@ -106,7 +110,7 @@ final class Land {
     }
 
     /** Reads this server's plots again. Worker thread. */
-    void reloadPlots() throws java.sql.SQLException {
+    void reloadPlots() throws SQLException {
         Map<Long, List<Plot>> fresh = LandTrade.byClaim(trade.plots(plugin.serverName()));
         Bukkit.getScheduler().runTask(plugin, () -> {
             plots.clear();
@@ -230,7 +234,7 @@ final class Land {
 
     private double tuned() {
         Tuning t = plugin.tuning();
-        return t == null ? 1.0 : t.value(sh.aki.ballast.core.tuning.Tuner.LAND);
+        return t == null ? 1.0 : t.value(Tuner.LAND);
     }
 
     // --- Picking corners -------------------------------------------------------------------------------------
@@ -568,7 +572,7 @@ final class Land {
      * Collects the tax that is due on this server's land, a day at a time. Land whose tax is unpaid for longer than
      * the grace days is let go. Worker thread.
      */
-    void collect() throws java.sql.SQLException {
+    void collect() throws SQLException {
         long now = System.currentTimeMillis();
         List<Plot> ended = trade.expire(plugin.serverName(), now);
         for (Plot p : ended) {
@@ -646,7 +650,7 @@ final class Land {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return List.of();
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             throw new IllegalStateException(e);
         }
     }

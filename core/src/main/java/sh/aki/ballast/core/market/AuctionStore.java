@@ -170,7 +170,7 @@ public final class AuctionStore {
                 }
                 String what = a.name() + " ×" + a.amount();
                 if (sold) {
-                    long fee = Math.min(a.bid().amount(), (long) Math.floor(a.bid().amount() * salesFee));
+                    long fee = Money.cut(a.bid().amount(), salesFee);
                     if (a.bid().amount() - fee > 0) {
                         Status s = tx.deposit(a.seller(), Money.of(a.bid().amount() - fee), Reason.MARKET, what);
                         if (s != Status.OK) {

@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongConsumer;
 
 /**
  * Finds the land at a block quickly: claims are filed under every 16×16 chunk they touch. Not thread safe; the
@@ -92,7 +93,7 @@ public final class ClaimIndex {
         return List.copyOf(found);
     }
 
-    private static void forChunks(Box b, java.util.function.LongConsumer action) {
+    private static void forChunks(Box b, LongConsumer action) {
         for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
             for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
                 action.accept(key(cx, cz));

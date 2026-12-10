@@ -1,5 +1,6 @@
 package sh.aki.ballast.core;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /** How money is named and shown, and what new players start with. All from the config. */
@@ -39,7 +40,7 @@ public record Currency(String name, String symbol, String format, Money starting
             }
             double floored = Math.floor(v * 10) / 10;
             text = (floored == Math.rint(floored) ? Long.toString((long) floored)
-                    : String.format(java.util.Locale.ROOT, "%.1f", floored)) + units[u];
+                    : String.format(Locale.ROOT, "%.1f", floored)) + units[u];
         }
         return format.replace("{amount}", text).replace("{symbol}", symbol).replace("{name}", name);
     }

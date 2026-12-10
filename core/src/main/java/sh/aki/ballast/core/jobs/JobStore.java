@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ public final class JobStore {
         if (payouts.isEmpty()) {
             return 0;
         }
-        int day = (int) LocalDate.ofInstant(java.time.Instant.ofEpochMilli(store.now()), zone).toEpochDay();
+        int day = (int) LocalDate.ofInstant(Instant.ofEpochMilli(store.now()), zone).toEpochDay();
         return store.transaction(tx -> {
             int paid = 0;
             Map<String, long[]> totals = new HashMap<>();
@@ -115,7 +116,7 @@ public final class JobStore {
 
     /** Totals per job over the last {@code days} days, today included. */
     public List<JobStats> stats(int days) throws SQLException {
-        int today = (int) LocalDate.ofInstant(java.time.Instant.ofEpochMilli(store.now()), zone).toEpochDay();
+        int today = (int) LocalDate.ofInstant(Instant.ofEpochMilli(store.now()), zone).toEpochDay();
         List<JobStats> out = new ArrayList<>();
         try (Connection c = store.connection(); PreparedStatement p = c.prepareStatement(
                 "SELECT job, SUM(money), SUM(points), SUM(minutes) FROM " + stats

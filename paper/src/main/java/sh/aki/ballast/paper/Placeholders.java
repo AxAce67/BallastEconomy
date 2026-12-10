@@ -6,22 +6,28 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import sh.aki.ballast.core.Account;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.jobs.Boost;
 import sh.aki.ballast.core.jobs.Membership;
 import sh.aki.ballast.core.jobs.Quest;
+import sh.aki.ballast.core.land.Claim;
 
 /**
  * %ballast_...% for PlaceholderAPI. Scoreboards ask many times a second on the main thread, so answers come from
  * memory: balances and jobs as the plugin keeps them, and what needs the database (ranks, the richest, mail,
  * listings) refreshed every {@link #REFRESH_MILLIS} on the worker. Only loaded when PlaceholderAPI is there.
  */
-final class Placeholders extends PlaceholderExpansion implements org.bukkit.event.Listener {
+final class Placeholders extends PlaceholderExpansion implements Listener {
 
     static final long REFRESH_MILLIS = 30_000;
     private static final int TOP = 10;
@@ -32,6 +38,7 @@ final class Placeholders extends PlaceholderExpansion implements org.bukkit.even
     private final BallastPlugin plugin;
     private volatile List<Account> top = List.of();
     private final Map<UUID, Extra> extra = new ConcurrentHashMap<>();
+    private volatile Map<UUID, Long> landCounts = Map.of();
 
     Placeholders(BallastPlugin plugin) {
         this.plugin = plugin;
@@ -65,6 +72,12 @@ final class Placeholders extends PlaceholderExpansion implements org.bukkit.even
             refresh(p.getUniqueId());
         }
         extra.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+        // Land lives on the main thread; counted there, once per refresh rather than on every request.
+        Land land = plugin.land();
+        if (land != null) {
+            Bukkit.getScheduler().runTask(plugin, () -> landCounts = land.all().stream().filter(c -> c.owner() != null)
+                    .collect(Collectors.groupingBy(Claim::owner, Collectors.counting())));
+        }
     }
 
     private void refresh(UUID id) throws SQLException {
@@ -74,8 +87,8 @@ final class Placeholders extends PlaceholderExpansion implements org.bukkit.even
     }
 
     /** Someone new here gets their values now rather than at the next refresh. */
-    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
-    void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+    @EventHandler(priority = EventPriority.MONITOR)
+    void onJoin(PlayerJoinEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         // After the account is made on join; the worker runs tasks in order.
         plugin.accounts().async(() -> refresh(id), () -> { });
@@ -117,18 +130,17 @@ final class Placeholders extends PlaceholderExpansion implements org.bukkit.even
             case "jobs" -> jobs(id);
             case "quests_done" -> Long.toString(quests(id).stream().filter(q -> !q.weekly() && q.done()).count());
             case "quests_total" -> Long.toString(quests(id).stream().filter(q -> !q.weekly()).count());
-            case "land_count" -> Long.toString(landCount(id));
+            case "land_count" -> Long.toString(landCounts.getOrDefault(id, 0L));
             default -> job(id, p);
         };
     }
 
-    /** From memory for players here. Others (offline, other servers) show 0 rather than reading the database. */
+    /**
+     * From memory only. Players elsewhere (offline, other servers, or here but not loaded yet) show 0 rather than
+     * reading the database on the main thread.
+     */
     private Money balance(UUID id) {
-        try {
-            return Bukkit.getPlayer(id) != null ? plugin.accounts().balance(id).orElse(Money.ZERO) : Money.ZERO;
-        } catch (SQLException e) {
-            return Money.ZERO;
-        }
+        return plugin.accounts().cached(id).orElse(Money.ZERO);
     }
 
     private String top(String p) {
@@ -198,11 +210,6 @@ final class Placeholders extends PlaceholderExpansion implements org.bukkit.even
     private List<Quest> quests(UUID id) {
         Quests q = plugin.quests();
         return q == null ? List.of() : q.held(id);
-    }
-
-    private long landCount(UUID id) {
-        Land land = plugin.land();
-        return land == null ? 0 : land.all().stream().filter(c -> id.equals(c.owner())).count();
     }
 
     private String boost() {

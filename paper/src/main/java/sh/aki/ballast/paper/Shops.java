@@ -26,6 +26,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.Status;
+import sh.aki.ballast.core.land.Flag;
 import sh.aki.ballast.core.shop.Shop;
 import sh.aki.ballast.core.shop.ShopStore;
 
@@ -192,9 +193,9 @@ final class Shops {
         }
         // Only a chest you could open and break yourself: otherwise anyone could sell what is in someone else's.
         Land land = plugin.land();
-        if (land != null && !(land.can(player, chest, sh.aki.ballast.core.land.Flag.BUILD)
-                && land.can(player, chest, sh.aki.ballast.core.land.Flag.CONTAINERS))) {
-            m.send(player, "shop.not-yours");
+        if (land != null && !(land.can(player, chest, Flag.BUILD)
+                && land.can(player, chest, Flag.CONTAINERS))) {
+            m.send(player, "shop.not-your-chest");
             return false;
         }
         return true;

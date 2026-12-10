@@ -7,17 +7,50 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntFunction;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import sh.aki.ballast.core.jobs.ActionType;
+import sh.aki.ballast.core.jobs.BoostStore;
+import sh.aki.ballast.core.jobs.JobStats;
+import sh.aki.ballast.core.jobs.JobStore;
+import sh.aki.ballast.core.jobs.Membership;
+import sh.aki.ballast.core.jobs.Payout;
+import sh.aki.ballast.core.jobs.Quest;
+import sh.aki.ballast.core.jobs.QuestStore;
+import sh.aki.ballast.core.land.Box;
+import sh.aki.ballast.core.land.Claim;
+import sh.aki.ballast.core.land.Flag;
+import sh.aki.ballast.core.land.LandStore;
+import sh.aki.ballast.core.land.LandTrade;
+import sh.aki.ballast.core.land.Option;
+import sh.aki.ballast.core.land.Plot;
+import sh.aki.ballast.core.land.Role;
+import sh.aki.ballast.core.market.AuctionStore;
+import sh.aki.ballast.core.market.Listing;
+import sh.aki.ballast.core.market.Mail;
+import sh.aki.ballast.core.market.MarketStore;
+import sh.aki.ballast.core.market.OrderStore;
+import sh.aki.ballast.core.market.PriceHistory;
+import sh.aki.ballast.core.market.PriceIndex;
+import sh.aki.ballast.core.shop.Shop;
+import sh.aki.ballast.core.shop.ShopStore;
+import sh.aki.ballast.core.tuning.Mode;
+import sh.aki.ballast.core.tuning.TuningStore;
+import sh.aki.ballast.core.web.WebStore;
 
 /** The same tests against each database. */
 abstract class StoreContract {
@@ -56,10 +89,10 @@ abstract class StoreContract {
 
     @Test
     void housekeepingDeletesOnlyWhatIsOldAndDone() throws Exception {
-        new sh.aki.ballast.core.market.MarketStore(store).migrate();
-        new sh.aki.ballast.core.market.MarketStore(store).migrate(); // again: indexes already there
+        new MarketStore(store).migrate();
+        new MarketStore(store).migrate(); // again: indexes already there
         store.migrate();
-        new sh.aki.ballast.core.jobs.BoostStore(store).migrate();
+        new BoostStore(store).migrate();
         long day = 86_400_000L;
         long now = 1_000 * day;
         long old = now - 200 * day;
@@ -87,35 +120,35 @@ abstract class StoreContract {
             s.execute("UPDATE " + prefix + "ledger SET at = " + recent + " WHERE amount <> 5");
         }
         Housekeeping h = new Housekeeping(store);
-        java.util.Set<String> tables = java.util.Set.of("mail", "listings", "boosts");
-        assertEquals(java.util.Map.of("mail", 1, "listings", 1, "boosts", 1), h.run(now, tables, 0));
-        assertEquals(java.util.Map.of(), h.run(now, tables, 0), "nothing left to delete");
+        Set<String> tables = Set.of("mail", "listings", "boosts");
+        assertEquals(Map.of("mail", 1, "listings", 1, "boosts", 1), h.run(now, tables, 0));
+        assertEquals(Map.of(), h.run(now, tables, 0), "nothing left to delete");
         // history-days below the floor still keeps 30 days.
-        assertEquals(java.util.Map.of("ledger", 1), h.run(now, tables, 1));
+        assertEquals(Map.of("ledger", 1), h.run(now, tables, 1));
         assertEquals(1012, store.account(alice).orElseThrow().balance().amount(),
                 "balances don't depend on the ledger");
     }
 
     @Test
     void jobPayoutsPayAndSaveProgressTogether() throws Exception {
-        sh.aki.ballast.core.jobs.JobStore jobs = new sh.aki.ballast.core.jobs.JobStore(store,
-                java.time.ZoneOffset.UTC);
+        JobStore jobs = new JobStore(store,
+                ZoneOffset.UTC);
         jobs.migrate();
         jobs.migrate();
         store.open(alice, "Alice", START);
-        jobs.save(alice, new sh.aki.ballast.core.jobs.Membership("miner", 1, 0, true));
+        jobs.save(alice, new Membership("miner", 1, 0, true));
 
-        jobs.pay(List.of(new sh.aki.ballast.core.jobs.Payout(alice, "miner", Money.of(25), 50, 3, 2, 40)));
-        jobs.pay(List.of(new sh.aki.ballast.core.jobs.Payout(alice, "miner", Money.ZERO, 1, 1, 2, 41)));
+        jobs.pay(List.of(new Payout(alice, "miner", Money.of(25), 50, 3, 2, 40)));
+        jobs.pay(List.of(new Payout(alice, "miner", Money.ZERO, 1, 1, 2, 41)));
 
         assertEquals(Money.of(1025), store.account(alice).orElseThrow().balance());
         LedgerEntry e = store.history(alice, 1).getFirst();
         assertEquals(Reason.JOB, e.reason());
         assertEquals("miner", e.note());
-        sh.aki.ballast.core.jobs.Membership m = jobs.load(alice).get("miner");
+        Membership m = jobs.load(alice).get("miner");
         assertEquals(2, m.level());
         assertEquals(41, m.xp(), 1e-9);
-        sh.aki.ballast.core.jobs.JobStats s = jobs.stats(7).getFirst();
+        JobStats s = jobs.stats(7).getFirst();
         assertEquals(25, s.money());
         assertEquals(51, s.points(), 1e-9);
         assertEquals(4, s.minutes());
@@ -128,7 +161,7 @@ abstract class StoreContract {
 
     @Test
     void marketSalesMoveMoneyAndTheItemTogether() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
         market.migrate();
         store.open(alice, "Alice", START);
@@ -139,11 +172,11 @@ abstract class StoreContract {
         assertEquals(Status.OK, listed.status());
         assertEquals(Money.of(996), store.account(alice).orElseThrow().balance());
         assertEquals(1, market.count(alice));
-        assertEquals("Alice", market.browse(null, null, sh.aki.ballast.core.market.MarketStore.Sort.NEWEST, 0, 10)
+        assertEquals("Alice", market.browse(null, null, MarketStore.Sort.NEWEST, 0, 10)
                 .getFirst().sellerName());
-        assertEquals(1, market.browse("diamond", null, sh.aki.ballast.core.market.MarketStore.Sort.CHEAPEST, 0, 10)
+        assertEquals(1, market.browse("diamond", null, MarketStore.Sort.CHEAPEST, 0, 10)
                 .size());
-        assertEquals(1, market.browse(null, "DIAM", sh.aki.ballast.core.market.MarketStore.Sort.NEWEST, 0, 10).size());
+        assertEquals(1, market.browse(null, "DIAM", MarketStore.Sort.NEWEST, 0, 10).size());
 
         assertEquals(Status.INVALID, market.buy(listed.id(), alice, 0.05).status());
         assertEquals(Status.OK, market.buy(listed.id(), bob, 0.05).status());
@@ -163,7 +196,7 @@ abstract class StoreContract {
 
     @Test
     void unsoldListingsGoBackToTheSeller() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
         store.open(alice, "Alice", START);
         store.open(bob, "Bob", Money.of(10));
@@ -174,20 +207,20 @@ abstract class StoreContract {
                 .id();
 
         assertEquals(Status.NOT_ENOUGH, market.buy(c, bob, 0).status());
-        assertEquals(1, market.browse("sand", null, sh.aki.ballast.core.market.MarketStore.Sort.NEWEST, 0, 10).size());
+        assertEquals(1, market.browse("sand", null, MarketStore.Sort.NEWEST, 0, 10).size());
         assertTrue(market.cancel(a, alice));
         assertTrue(!market.cancel(a, alice));
         clock.addAndGet(100);
-        assertEquals(List.of(b), market.expire(10).stream().map(sh.aki.ballast.core.market.Listing::id).toList());
+        assertEquals(List.of(b), market.expire(10).stream().map(Listing::id).toList());
         assertTrue(market.expire(10).isEmpty());
         assertEquals(Status.NO_ACCOUNT, market.buy(b, bob, 0).status());
-        assertEquals(List.of("A", "B"), market.mail(alice, 10).stream().map(sh.aki.ballast.core.market.Mail::item)
+        assertEquals(List.of("A", "B"), market.mail(alice, 10).stream().map(Mail::item)
                 .toList());
     }
 
     @Test
     void onlyOneBuyerGetsAListing() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
         store.open(alice, "Alice", START);
         List<UUID> buyers = new ArrayList<>();
@@ -221,9 +254,9 @@ abstract class StoreContract {
 
     @Test
     void auctionsHoldBidsAndPayTheSellerAtTheEnd() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
-        sh.aki.ballast.core.market.AuctionStore auctions = new sh.aki.ballast.core.market.AuctionStore(store, market);
+        AuctionStore auctions = new AuctionStore(store, market);
         auctions.migrate();
         auctions.migrate();
         UUID carol = UUID.fromString("00000000-0000-0000-0000-00000000000c");
@@ -279,9 +312,9 @@ abstract class StoreContract {
 
     @Test
     void onlyOneOfTwoEqualBidsWins() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
-        sh.aki.ballast.core.market.AuctionStore auctions = new sh.aki.ballast.core.market.AuctionStore(store, market);
+        AuctionStore auctions = new AuctionStore(store, market);
         auctions.migrate();
         store.open(alice, "Alice", START);
         List<UUID> bidders = new ArrayList<>();
@@ -313,9 +346,9 @@ abstract class StoreContract {
 
     @Test
     void buyOrdersHoldMoneyAndPaySellers() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
-        sh.aki.ballast.core.market.OrderStore orders = new sh.aki.ballast.core.market.OrderStore(store, market);
+        OrderStore orders = new OrderStore(store, market);
         orders.migrate();
         orders.migrate();
         store.open(alice, "Alice", START);
@@ -353,9 +386,9 @@ abstract class StoreContract {
 
     @Test
     void twoSellersCannotFillTheSamePart() throws Exception {
-        sh.aki.ballast.core.market.MarketStore market = new sh.aki.ballast.core.market.MarketStore(store);
+        MarketStore market = new MarketStore(store);
         market.migrate();
-        sh.aki.ballast.core.market.OrderStore orders = new sh.aki.ballast.core.market.OrderStore(store, market);
+        OrderStore orders = new OrderStore(store, market);
         orders.migrate();
         store.open(alice, "Alice", START);
         long id = orders.place(alice, "C", "coal", "Coal", 10, Money.of(10), clock.get() + 1_000_000, "t").id();
@@ -386,15 +419,15 @@ abstract class StoreContract {
         assertEquals(40L * filled, paid);
     }
 
-    private static sh.aki.ballast.core.land.Claim land(UUID owner, int x1, int z1, int x2, int z2) {
-        return new sh.aki.ballast.core.land.Claim(0, owner, null, "home", "s",
-                sh.aki.ballast.core.land.Box.of("w", x1, z1, x2, z2), sh.aki.ballast.core.land.Claim.defaultFlags(),
-                java.util.Set.of(), java.util.Map.of(), 5_000, 0);
+    private static Claim land(UUID owner, int x1, int z1, int x2, int z2) {
+        return new Claim(0, owner, null, "home", "s",
+                Box.of("w", x1, z1, x2, z2), Claim.defaultFlags(),
+                Set.of(), Map.of(), 5_000, 0);
     }
 
     @Test
     void webTokensWorkOnceAndSessionsRunOut() throws Exception {
-        var web = new sh.aki.ballast.core.web.WebStore(store);
+        var web = new WebStore(store);
         web.migrate();
         web.migrate();
         clock.set(1000);
@@ -437,17 +470,17 @@ abstract class StoreContract {
 
     @Test
     void questsPayOnceAndBoostsAreShared() throws Exception {
-        var quests = new sh.aki.ballast.core.jobs.QuestStore(store);
+        var quests = new QuestStore(store);
         quests.migrate();
         quests.migrate();
         store.open(alice, "Alice", START);
-        var mk = (java.util.function.IntFunction<sh.aki.ballast.core.jobs.Quest>) slot ->
-                new sh.aki.ballast.core.jobs.Quest(alice, "d100", slot, "miner",
-                        sh.aki.ballast.core.jobs.ActionType.BREAK, "stone", 10, 0, Money.of(70 + slot), false);
+        var mk = (IntFunction<Quest>) slot ->
+                new Quest(alice, "d100", slot, "miner",
+                        ActionType.BREAK, "stone", 10, 0, Money.of(70 + slot), false);
         quests.create(List.of(mk.apply(0), mk.apply(1)));
         // Made again elsewhere with other numbers: the first stays.
-        quests.create(List.of(new sh.aki.ballast.core.jobs.Quest(alice, "d100", 0, "fisher",
-                sh.aki.ballast.core.jobs.ActionType.FISH, "cod", 1, 0, Money.of(9999), false)));
+        quests.create(List.of(new Quest(alice, "d100", 0, "fisher",
+                ActionType.FISH, "cod", 1, 0, Money.of(9999), false)));
         var loaded = quests.load(alice, List.of("d100", "w14"));
         assertEquals(2, loaded.size());
         assertEquals("stone", loaded.getFirst().target());
@@ -463,37 +496,37 @@ abstract class StoreContract {
         assertEquals(2, quests.forget(101));
         assertEquals(0, quests.load(alice, List.of("d100")).size());
 
-        var boosts = new sh.aki.ballast.core.jobs.BoostStore(store);
+        var boosts = new BoostStore(store);
         boosts.migrate();
         boosts.start(null, 2, 1000, 5000, "weekend");
         boosts.start("miner", 1.5, 3000, 9000, "mining week");
         var now = boosts.current(2000);
         assertEquals(2, now.size());
-        assertEquals(2.0, sh.aki.ballast.core.jobs.BoostStore.multiplier(now, "fisher", 2000), 1e-9);
-        assertEquals(3.0, sh.aki.ballast.core.jobs.BoostStore.multiplier(now, "miner", 4000), 1e-9);
-        assertEquals(1.5, sh.aki.ballast.core.jobs.BoostStore.multiplier(boosts.current(6000), "miner", 6000), 1e-9);
+        assertEquals(2.0, BoostStore.multiplier(now, "fisher", 2000), 1e-9);
+        assertEquals(3.0, BoostStore.multiplier(now, "miner", 4000), 1e-9);
+        assertEquals(1.5, BoostStore.multiplier(boosts.current(6000), "miner", 6000), 1e-9);
         assertEquals(1, boosts.stop(6000));
         assertEquals(0, boosts.current(6000).size());
     }
 
     @Test
     void soldOrResizedLandCanNotBeTakenBack() throws Exception {
-        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        var lands = new LandStore(store);
         lands.migrate();
-        var trade = new sh.aki.ballast.core.land.LandTrade(store, lands);
+        var trade = new LandTrade(store, lands);
         store.open(alice, "Alice", START);
         store.open(bob, "Bob", START);
         var home = lands.create(land(alice, 0, 0, 19, 19), 0, 3).claim();
         trade.offer(home.id(), Money.of(500));
         // Shrunk after the buyer looked: the buyer doesn't pay for the smaller land.
-        var small = lands.resize(home, sh.aki.ballast.core.land.Box.of("w", 0, 0, 9, 9), 0, 0, 3);
+        var small = lands.resize(home, Box.of("w", 0, 0, 9, 9), 0, 0, 3);
         assertEquals(Status.OK, small.status());
         assertEquals(Status.NO_ACCOUNT, trade.buy(home, bob, Money.of(500), 0, 5));
         assertEquals(Money.of(1000), store.account(bob).orElseThrow().balance());
         // Bought as it is now; the seller's old dialogs can no longer give it up or shrink it for a refund.
         assertEquals(Status.OK, trade.buy(small.claim(), bob, Money.of(500), 0, 5));
         assertTrue(!lands.delete(small.claim(), 100));
-        assertEquals(Status.NO_ACCOUNT, lands.resize(small.claim(), sh.aki.ballast.core.land.Box.of("w", 0, 0, 4, 4),
+        assertEquals(Status.NO_ACCOUNT, lands.resize(small.claim(), Box.of("w", 0, 0, 4, 4),
                 0, 100, 3).status());
         assertEquals(Money.of(1500), store.account(alice).orElseThrow().balance());
         assertEquals(bob, lands.get(home.id()).owner());
@@ -501,17 +534,17 @@ abstract class StoreContract {
 
     @Test
     void landIsSoldAndPlotsAreRented() throws Exception {
-        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        var lands = new LandStore(store);
         lands.migrate();
-        var trade = new sh.aki.ballast.core.land.LandTrade(store, lands);
+        var trade = new LandTrade(store, lands);
         store.open(alice, "Alice", START);
         store.open(bob, "Bob", START);
         store.open(carolId(), "Carol", START);
         var home = lands.create(land(alice, 0, 0, 9, 9), 0, 3).claim();
-        lands.setRole(home.id(), carolId(), sh.aki.ballast.core.land.Role.MEMBER);
+        lands.setRole(home.id(), carolId(), Role.MEMBER);
 
         // A plot is rented for days at a time, the rent going to the land's owner.
-        var plot = trade.createPlot(sh.aki.ballast.core.land.Plot.of(home.id(), "Room 1", "w", 1, 64, 1, 3, 70, 3,
+        var plot = trade.createPlot(Plot.of(home.id(), "Room 1", "w", 1, 64, 1, 3, 70, 3,
                 Money.of(50)));
         assertEquals(Status.INVALID, trade.rent(plot, alice, 1, 1000));
         long day = 86_400_000L;
@@ -526,7 +559,7 @@ abstract class StoreContract {
         assertEquals(Status.NO_ACCOUNT, trade.rent(rented, carolId(), 1, 2000));
         assertEquals(Status.OK, trade.rent(rented, bob, 1, 2000));
         assertEquals(1000 + 3 * day, trade.plot(plot.id()).paidUntil());
-        var dearer = new sh.aki.ballast.core.land.Plot(plot.id(), plot.claimId(), plot.name(), plot.world(), 1, 64, 1,
+        var dearer = new Plot(plot.id(), plot.claimId(), plot.name(), plot.world(), 1, 64, 1,
                 3, 70, 3, Money.of(5), null, null, 0);
         assertEquals(Status.NO_ACCOUNT, trade.rent(dearer, bob, 1, 2000));
         assertEquals(Status.NOT_ENOUGH, trade.rent(trade.plot(plot.id()), bob, 1000, 3000));
@@ -553,7 +586,7 @@ abstract class StoreContract {
         assertEquals(bobBefore - 300, store.account(bob).orElseThrow().balance().amount());
         var bought = lands.get(home.id());
         assertEquals(bob, bought.owner());
-        assertEquals(sh.aki.ballast.core.land.Role.VISITOR, bought.role(carolId()));
+        assertEquals(Role.VISITOR, bought.role(carolId()));
         assertEquals(0, trade.forSale(10).size());
         assertEquals(Status.NO_ACCOUNT, trade.buy(home, carolId(), Money.of(300), 0.1, 5));
         // The tenant stays; rent now goes to Bob.
@@ -571,7 +604,7 @@ abstract class StoreContract {
 
     @Test
     void landIsPaidForAndKeptApart() throws Exception {
-        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        var lands = new LandStore(store);
         lands.migrate();
         lands.migrate();
         store.open(alice, "Alice", START);
@@ -591,39 +624,39 @@ abstract class StoreContract {
         assertEquals(2, lands.count(alice));
         // Another world, or another server's world with the same name, is somewhere else.
         var there = land(bob, 0, 0, 9, 9);
-        there = new sh.aki.ballast.core.land.Claim(0, bob, null, "x", "other", there.box(), there.flags(),
+        there = new Claim(0, bob, null, "x", "other", there.box(), there.flags(),
                 there.options(), there.people(), 0, 0);
         assertEquals(Status.OK, lands.create(there, 0, 3).status());
 
         // Growing pays the difference, shrinking gives some back; land can't grow into Bob's.
         var claim = home.claim();
-        var grown = lands.resize(claim, sh.aki.ballast.core.land.Box.of("w", -2, 0, 9, 9), 80, 0, 3);
+        var grown = lands.resize(claim, Box.of("w", -2, 0, 9, 9), 80, 0, 3);
         assertEquals(Money.of(510), store.account(alice).orElseThrow().balance());
         assertEquals(Status.OK, grown.status());
-        assertEquals(Status.INVALID, lands.resize(grown.claim(), sh.aki.ballast.core.land.Box.of("w", 0, 0, 11, 9),
+        assertEquals(Status.INVALID, lands.resize(grown.claim(), Box.of("w", 0, 0, 11, 9),
                 50, 0, 3).status());
-        var shrunk = lands.resize(grown.claim(), sh.aki.ballast.core.land.Box.of("w", 0, 0, 4, 9), 0, 100, 3);
+        var shrunk = lands.resize(grown.claim(), Box.of("w", 0, 0, 4, 9), 0, 100, 3);
         assertEquals(Status.OK, shrunk.status());
         assertEquals(Money.of(610), store.account(alice).orElseThrow().balance());
         // A stale copy can't be resized again.
-        assertEquals(Status.NO_ACCOUNT, lands.resize(claim, sh.aki.ballast.core.land.Box.of("w", 0, 0, 3, 9), 0, 1, 3)
+        assertEquals(Status.NO_ACCOUNT, lands.resize(claim, Box.of("w", 0, 0, 3, 9), 0, 1, 3)
                 .status());
 
         // Roles and settings are kept.
-        lands.setRole(claim.id(), bob, sh.aki.ballast.core.land.Role.MEMBER);
-        lands.setRole(claim.id(), carolId(), sh.aki.ballast.core.land.Role.BANNED);
-        lands.saveSettings(shrunk.claim().withName("Base").withOption(sh.aki.ballast.core.land.Option.PVP, true)
-                .withFlag(sh.aki.ballast.core.land.Role.VISITOR, sh.aki.ballast.core.land.Flag.ENTER, false));
+        lands.setRole(claim.id(), bob, Role.MEMBER);
+        lands.setRole(claim.id(), carolId(), Role.BANNED);
+        lands.saveSettings(shrunk.claim().withName("Base").withOption(Option.PVP, true)
+                .withFlag(Role.VISITOR, Flag.ENTER, false));
         var loaded = lands.get(claim.id());
         assertEquals("Base", loaded.name());
         assertEquals("Alice", loaded.ownerName());
-        assertEquals(sh.aki.ballast.core.land.Role.MEMBER, loaded.role(bob));
-        assertEquals(sh.aki.ballast.core.land.Role.BANNED, loaded.role(carolId()));
-        assertTrue(loaded.has(sh.aki.ballast.core.land.Option.PVP));
-        assertEquals(false, loaded.allows(UUID.randomUUID(), sh.aki.ballast.core.land.Flag.ENTER));
-        assertEquals(sh.aki.ballast.core.land.Box.of("w", 0, 0, 4, 9), loaded.box());
-        lands.setRole(claim.id(), bob, sh.aki.ballast.core.land.Role.VISITOR);
-        assertEquals(sh.aki.ballast.core.land.Role.VISITOR, lands.get(claim.id()).role(bob));
+        assertEquals(Role.MEMBER, loaded.role(bob));
+        assertEquals(Role.BANNED, loaded.role(carolId()));
+        assertTrue(loaded.has(Option.PVP));
+        assertEquals(false, loaded.allows(UUID.randomUUID(), Flag.ENTER));
+        assertEquals(Box.of("w", 0, 0, 4, 9), loaded.box());
+        lands.setRole(claim.id(), bob, Role.VISITOR);
+        assertEquals(Role.VISITOR, lands.get(claim.id()).role(bob));
         assertEquals(3, lands.load("s").size());
 
         // Tax moves the paid-until time once; a stale copy can't pay twice.
@@ -646,7 +679,7 @@ abstract class StoreContract {
 
     @Test
     void onlyOneOfManyClaimsOnTheSameGroundWins() throws Exception {
-        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        var lands = new LandStore(store);
         lands.migrate();
         List<UUID> players = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
@@ -679,18 +712,18 @@ abstract class StoreContract {
 
     @Test
     void tuningKeepsValuesReasonsAndVersions() throws Exception {
-        var t = new sh.aki.ballast.core.tuning.TuningStore(store);
+        var t = new TuningStore(store);
         t.migrate();
         t.migrate();
-        assertEquals(java.util.Map.of(), t.load());
-        t.set("job.miner", 0.95, sh.aki.ballast.core.tuning.Mode.AUTO, "AUTO", "measured 1600");
-        t.set("land", 1.2, sh.aki.ballast.core.tuning.Mode.MANUAL, "ADMIN", "set by hand");
+        assertEquals(Map.of(), t.load());
+        t.set("job.miner", 0.95, Mode.AUTO, "AUTO", "measured 1600");
+        t.set("land", 1.2, Mode.MANUAL, "ADMIN", "set by hand");
         var knobs = t.load();
         assertEquals(0.95, knobs.get("job.miner").value());
-        assertEquals(sh.aki.ballast.core.tuning.Mode.MANUAL, knobs.get("land").mode());
+        assertEquals(Mode.MANUAL, knobs.get("land").mode());
         long v1 = t.saveVersion("first");
-        t.set("job.miner", 0.9, sh.aki.ballast.core.tuning.Mode.AUTO, "AUTO", "again");
-        t.set("job.farmer", 1.1, sh.aki.ballast.core.tuning.Mode.AUTO, "AUTO", "new");
+        t.set("job.miner", 0.9, Mode.AUTO, "AUTO", "again");
+        t.set("job.farmer", 1.1, Mode.AUTO, "AUTO", "new");
         t.note("job.fisher", 1.0, "DRIFT", "far off");
         var log = t.log(10);
         assertEquals(5, log.size());
@@ -701,12 +734,12 @@ abstract class StoreContract {
         assertEquals(log.getFirst().id(), t.lastLogId());
 
         // Rolling back fixes the version's values and resets values it didn't have; hand-set ones stay.
-        t.set("land", 1.5, sh.aki.ballast.core.tuning.Mode.MANUAL, "ADMIN", "by hand");
+        t.set("land", 1.5, Mode.MANUAL, "ADMIN", "by hand");
         assertTrue(t.restore(v1));
         assertEquals(false, t.restore(v1 + 100));
         knobs = t.load();
         assertEquals(0.95, knobs.get("job.miner").value());
-        assertEquals(sh.aki.ballast.core.tuning.Mode.FIXED, knobs.get("job.miner").mode());
+        assertEquals(Mode.FIXED, knobs.get("job.miner").mode());
         assertEquals(1.0, knobs.get("job.farmer").value());
         assertEquals(1.5, knobs.get("land").value());
         assertEquals("first", t.versions(10).getFirst().note());
@@ -720,7 +753,7 @@ abstract class StoreContract {
 
     @Test
     void flowsTellMadeMoneyFromMovedMoney() throws Exception {
-        var t = new sh.aki.ballast.core.tuning.TuningStore(store);
+        var t = new TuningStore(store);
         t.migrate();
         long since = clock.get();
         store.open(alice, "Alice", START);
@@ -741,9 +774,9 @@ abstract class StoreContract {
 
     @Test
     void priceHistoryAveragesWhatReallySold() throws Exception {
-        var market = new sh.aki.ballast.core.market.MarketStore(store);
+        var market = new MarketStore(store);
         market.migrate();
-        var auctions = new sh.aki.ballast.core.market.AuctionStore(store, market);
+        var auctions = new AuctionStore(store, market);
         auctions.migrate();
         store.open(alice, "Alice", START);
         store.open(bob, "Bob", Money.of(100_000));
@@ -758,10 +791,10 @@ abstract class StoreContract {
         auctions.bid(au, bob, Money.of(800), 0.05, 0);
         clock.set(102 * day + 5000);
         auctions.settle(0, 10);
-        var history = new sh.aki.ballast.core.market.PriceHistory(store, java.time.ZoneOffset.UTC);
+        var history = new PriceHistory(store, ZoneOffset.UTC);
         var days = history.history("DIAMOND", 4, 1);
         assertEquals(4, days.size());
-        assertEquals(java.time.LocalDate.ofEpochDay(99), days.get(0).from());
+        assertEquals(LocalDate.ofEpochDay(99), days.get(0).from());
         assertTrue(Double.isNaN(days.get(0).unit()));
         // The auction counts on the day it ended, not the day it was settled.
         assertEquals(200.0, days.get(1).unit(), 1e-9);
@@ -786,7 +819,7 @@ abstract class StoreContract {
 
     @Test
     void thingsInTheMailboxCanBeListedOnce() throws Exception {
-        var market = new sh.aki.ballast.core.market.MarketStore(store);
+        var market = new MarketStore(store);
         market.migrate();
         store.open(alice, "Alice", START);
         store.open(bob, "Bob", START);
@@ -815,16 +848,16 @@ abstract class StoreContract {
         long second = market.mail(bob, 10).getFirst().id();
         var full = market.listFromMail(second, bob, "diamond", "Diamond", 1, Money.of(10), Money.ZERO,
                 clock.get() + 1_000_000, "t", 1);
-        assertEquals(sh.aki.ballast.core.market.MarketStore.LIMIT, full.id());
+        assertEquals(MarketStore.LIMIT, full.id());
         assertEquals(1, market.mailCount(bob));
     }
 
     @Test
     void thePriceIndexFollowsWhatSold() throws Exception {
-        var market = new sh.aki.ballast.core.market.MarketStore(store);
+        var market = new MarketStore(store);
         market.migrate();
-        new sh.aki.ballast.core.market.AuctionStore(store, market).migrate();
-        var index = new sh.aki.ballast.core.market.PriceIndex(store, java.time.ZoneOffset.UTC);
+        new AuctionStore(store, market).migrate();
+        var index = new PriceIndex(store, ZoneOffset.UTC);
         index.migrate();
         store.open(alice, "Alice", Money.of(1_000_000));
         store.open(bob, "Bob", Money.of(1_000_000));
@@ -854,7 +887,7 @@ abstract class StoreContract {
         assertEquals(110, index.update(160).value(), 1e-6);
     }
 
-    private void sell(sh.aki.ballast.core.market.MarketStore market, String key, long unit, int amount, long at)
+    private void sell(MarketStore market, String key, long unit, int amount, long at)
             throws Exception {
         clock.set(at);
         long id = market.list(alice, "X", key, key, amount, Money.of(unit * amount), Money.ZERO, at + 1_000_000, "t")
@@ -864,7 +897,7 @@ abstract class StoreContract {
 
     @Test
     void shopsPayTheRightWayRound() throws Exception {
-        sh.aki.ballast.core.shop.ShopStore shops = new sh.aki.ballast.core.shop.ShopStore(store);
+        ShopStore shops = new ShopStore(store);
         shops.migrate();
         shops.migrate();
         store.open(alice, "Alice", START);
@@ -874,7 +907,7 @@ abstract class StoreContract {
                 false);
         var selling = shops.get(sell);
         assertEquals("Alice", selling.ownerName());
-        assertEquals(List.of(sell), shops.find("diamond", true, 10).stream().map(sh.aki.ballast.core.shop.Shop::id)
+        assertEquals(List.of(sell), shops.find("diamond", true, 10).stream().map(Shop::id)
                 .toList());
 
         // Bob buys twice from the shop: 200, 10 kept as the 5% fee.

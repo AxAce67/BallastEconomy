@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -17,9 +18,11 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -81,7 +84,7 @@ final class EconomyCommands {
                 .then(new BoostCommands(plugin).node())
                 .then(Commands.literal("import")
                         .executes(c -> run(c, s -> importFrom(s, "", false)))
-                        .then(Commands.argument("plugin", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .then(Commands.argument("plugin", StringArgumentType.word())
                                 .suggests((c, b) -> {
                                     if (vault()) {
                                         new VaultImport(plugin).sources().forEach(b::suggest);
@@ -266,7 +269,7 @@ final class EconomyCommands {
     // --- Helpers --------------------------------------------------------------------------------------------
 
     /** A player on this server by exact name first, then anyone who has played, by their latest name. */
-    private Optional<Account> find(String name) throws java.sql.SQLException {
+    private Optional<Account> find(String name) throws SQLException {
         Player online = Bukkit.getPlayerExact(name);
         if (online != null) {
             Optional<Account> a = accounts().store().account(online.getUniqueId());
@@ -285,7 +288,7 @@ final class EconomyCommands {
         return plugin.messages();
     }
 
-    private net.kyori.adventure.text.minimessage.tag.resolver.TagResolver amount(String key, Money money) {
+    private TagResolver amount(String key, Money money) {
         return Placeholder.unparsed(key, accounts().format(money));
     }
 
@@ -321,7 +324,7 @@ final class EconomyCommands {
                 .executes(c -> run(c, s -> action.run(s, name(c), amount(c))))));
     }
 
-    private static int run(CommandContext<CommandSourceStack> c, java.util.function.Consumer<CommandSender> action) {
+    private static int run(CommandContext<CommandSourceStack> c, Consumer<CommandSender> action) {
         action.accept(c.getSource().getSender());
         return Command.SINGLE_SUCCESS;
     }

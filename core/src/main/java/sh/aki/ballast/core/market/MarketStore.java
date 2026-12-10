@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -199,7 +200,7 @@ public final class MarketStore {
             if (!close(tx.connection(), id, "SOLD", buyer)) {
                 return new Bought(Status.NO_ACCOUNT, l);
             }
-            long fee = Math.min(l.price().amount(), (long) Math.floor(l.price().amount() * salesFee));
+            long fee = Money.cut(l.price().amount(), salesFee);
             String note = l.name() + " ×" + l.amount();
             Status s = Status.OK;
             if (l.price().amount() - fee > 0) {
@@ -425,7 +426,7 @@ public final class MarketStore {
                 + " SET status = ?, buyer = ?, closed = ? WHERE id = ? AND status = 'ACTIVE'")) {
             p.setString(1, status);
             if (buyer == null) {
-                p.setNull(2, java.sql.Types.CHAR);
+                p.setNull(2, Types.CHAR);
             } else {
                 p.setString(2, buyer.toString());
             }

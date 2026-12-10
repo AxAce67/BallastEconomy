@@ -27,6 +27,14 @@ public record Money(long amount) implements Comparable<Money> {
         return new Money(Math.subtractExact(amount, other.amount));
     }
 
+    /**
+     * The part of {@code amount} a fee or share of {@code rate} takes, rounded down, and never more than the whole.
+     * The one place this is worked out, so what a player is told always matches what was paid.
+     */
+    public static long cut(long amount, double rate) {
+        return Math.min(amount, Math.max(0, (long) Math.floor(amount * rate)));
+    }
+
     public boolean covers(Money other) {
         return amount >= other.amount;
     }

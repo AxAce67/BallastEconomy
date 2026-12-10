@@ -1,6 +1,7 @@
 package sh.aki.ballast.paper;
 
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -279,7 +280,7 @@ final class Auctions {
     // --- Ending -----------------------------------------------------------------------------------------------
 
     /** Ends auctions past their time (from any server) and tells the players who are here. Worker thread. */
-    void settle() throws java.sql.SQLException {
+    void settle() throws SQLException {
         Messages m = plugin.messages();
         Accounts acc = plugin.accounts();
         double fee = plugin.market().salesFee();
@@ -292,7 +293,7 @@ final class Auctions {
                 if (d != null) {
                     d.auction(String.valueOf(a.sellerName()), String.valueOf(a.bidderName()), what, a.bid());
                 }
-                long got = a.bid().amount() - (long) Math.floor(a.bid().amount() * fee);
+                long got = a.bid().amount() - Money.cut(a.bid().amount(), fee);
                 if (seller != null) {
                     m.send(seller, "auction.sold", Placeholder.unparsed("item", what),
                             Placeholder.unparsed("price", acc.format(Money.of(got))));

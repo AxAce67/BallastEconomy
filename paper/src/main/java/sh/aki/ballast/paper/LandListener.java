@@ -3,6 +3,7 @@ package sh.aki.ballast.paper;
 import io.papermc.paper.event.player.PlayerOpenSignEvent;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -14,18 +15,25 @@ import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
 import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Switch;
+import org.bukkit.entity.AbstractVillager;
 import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Hanging;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Sheep;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -47,6 +55,7 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
@@ -72,6 +81,7 @@ import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.projectiles.BlockProjectileSource;
 import org.bukkit.projectiles.ProjectileSource;
@@ -119,7 +129,7 @@ final class LandListener implements Listener {
         }
         lastWarning.put(p.getUniqueId(), now);
         Messages m = plugin.messages();
-        p.sendActionBar(m.get(p, "land.denied." + flag.name().toLowerCase(java.util.Locale.ROOT),
+        p.sendActionBar(m.get(p, "land.denied." + flag.name().toLowerCase(Locale.ROOT),
                 Placeholder.unparsed("land", land.title(p, c))));
     }
 
@@ -134,7 +144,7 @@ final class LandListener implements Listener {
         if (e instanceof AreaEffectCloud cloud && cloud.getSource() instanceof Player p) {
             return p;
         }
-        if (e instanceof org.bukkit.entity.TNTPrimed tnt && tnt.getSource() instanceof Player p) {
+        if (e instanceof TNTPrimed tnt && tnt.getSource() instanceof Player p) {
             return p;
         }
         return null;
@@ -228,8 +238,8 @@ final class LandListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     void onInteract(PlayerInteractEvent e) {
         Block b = e.getClickedBlock();
-        if (b == null || e.useInteractedBlock() == org.bukkit.event.Event.Result.DENY && e.useItemInHand()
-                == org.bukkit.event.Event.Result.DENY) {
+        if (b == null || e.useInteractedBlock() == Event.Result.DENY && e.useItemInHand()
+                == Event.Result.DENY) {
             return;
         }
         Player p = e.getPlayer();
@@ -253,8 +263,8 @@ final class LandListener implements Listener {
         }
         Flag needed = blockFlag(b, e.getItem(), p.isSneaking());
         if (needed != null && !land.can(p, b, needed)) {
-            e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
-            e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+            e.setUseInteractedBlock(Event.Result.DENY);
+            e.setUseItemInHand(Event.Result.DENY);
             warn(p, at(b), needed);
             return;
         }
@@ -262,8 +272,8 @@ final class LandListener implements Listener {
         if (item != null) {
             Block target = b.getRelative(e.getBlockFace());
             if (!land.can(p, b, item) || !land.can(p, target, item)) {
-                e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-                e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+                e.setUseItemInHand(Event.Result.DENY);
+                e.setUseInteractedBlock(Event.Result.DENY);
                 warn(p, at(land.can(p, b, item) ? target : b), item);
             }
         }
@@ -359,7 +369,7 @@ final class LandListener implements Listener {
         }
         if (creature(victim)) {
             deny(e, attacker, victim, Flag.ANIMALS);
-        } else if (victim instanceof Hanging || victim instanceof org.bukkit.entity.ArmorStand) {
+        } else if (victim instanceof Hanging || victim instanceof ArmorStand) {
             deny(e, attacker, victim, Flag.BUILD);
         } else if (victim instanceof Vehicle) {
             deny(e, attacker, victim, Flag.VEHICLES);
@@ -393,11 +403,11 @@ final class LandListener implements Listener {
     void onUseEntity(PlayerInteractEntityEvent e) {
         Entity t = e.getRightClicked();
         Player p = e.getPlayer();
-        if (t instanceof org.bukkit.entity.ItemFrame) {
+        if (t instanceof ItemFrame) {
             deny(e, p, t, Flag.BUILD);
-        } else if (t instanceof org.bukkit.inventory.InventoryHolder && t instanceof Vehicle) {
+        } else if (t instanceof InventoryHolder && t instanceof Vehicle) {
             deny(e, p, t, Flag.CONTAINERS);
-        } else if (t instanceof org.bukkit.entity.AbstractVillager) {
+        } else if (t instanceof AbstractVillager) {
             // Trading changes nothing on the land.
             if (e.getHand() == EquipmentSlot.HAND && p.getInventory().getItemInMainHand().getType()
                     == Material.NAME_TAG) {
@@ -426,7 +436,7 @@ final class LandListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     void onFish(PlayerFishEvent e) {
         if (e.getState() == PlayerFishEvent.State.CAUGHT_ENTITY && e.getCaught() != null
-                && !(e.getCaught() instanceof org.bukkit.entity.Item)) {
+                && !(e.getCaught() instanceof Item)) {
             Entity caught = e.getCaught();
             Flag f = caught instanceof Player ? null : creature(caught) ? Flag.ANIMALS
                     : caught instanceof Vehicle ? Flag.VEHICLES : Flag.BUILD;
@@ -506,7 +516,7 @@ final class LandListener implements Listener {
 
     /** Getting on anything rideable: carts and boats, and horses, pigs, striders and the like. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    void onMount(org.bukkit.event.entity.EntityMountEvent e) {
+    void onMount(EntityMountEvent e) {
         if (e.getEntity() instanceof Player p && !(e.getMount() instanceof Player)) {
             deny(e, p, e.getMount(), Flag.VEHICLES);
         }
@@ -735,7 +745,7 @@ final class LandListener implements Listener {
             }
             return;
         }
-        if (who instanceof org.bukkit.entity.Sheep && e.getBlock().getType() == org.bukkit.Material.GRASS_BLOCK) {
+        if (who instanceof Sheep && e.getBlock().getType() == Material.GRASS_BLOCK) {
             // Sheep eating grass is how their wool grows back, not grief.
             return;
         }

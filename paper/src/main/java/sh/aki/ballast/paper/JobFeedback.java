@@ -11,6 +11,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.jobs.Job;
 import sh.aki.ballast.core.jobs.Membership;
 
@@ -89,7 +90,7 @@ final class JobFeedback {
                     line = line.append(Component.text("   "));
                 }
                 line = line.append(messages.get(player, "jobs.earned",
-                        Placeholder.unparsed("amount", accounts.format(sh.aki.ballast.core.Money.of(whole))),
+                        Placeholder.unparsed("amount", accounts.format(Money.of(whole))),
                         Placeholder.unparsed("job", name)));
                 any = true;
             }

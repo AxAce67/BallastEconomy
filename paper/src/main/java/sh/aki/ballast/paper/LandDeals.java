@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -74,7 +75,7 @@ final class LandDeals {
                     Claim c = s.claim();
                     boolean here = c.server().equals(plugin.serverName());
                     m().send(p, here ? "land.sale.line" : "land.sale.line-elsewhere",
-                            Placeholder.styling("buy", net.kyori.adventure.text.event.ClickEvent.runCommand(
+                            Placeholder.styling("buy", ClickEvent.runCommand(
                                     "/land buy " + c.id())),
                             Placeholder.unparsed("land", land.title(p, c)),
                             Placeholder.unparsed("price", money(s.price().amount())),

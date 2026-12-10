@@ -1,5 +1,7 @@
 package sh.aki.ballast.core.jobs;
 
+import java.util.Locale;
+
 /** What a player did. The target is a block, item or entity key, e.g. "diamond_ore" or "zombie". */
 public enum ActionType {
     /** Broke a block that was not placed by a player. */
@@ -32,6 +34,6 @@ public enum ActionType {
     EXPLORE;
 
     public String key() {
-        return name().toLowerCase(java.util.Locale.ROOT);
+        return name().toLowerCase(Locale.ROOT);
     }
 }

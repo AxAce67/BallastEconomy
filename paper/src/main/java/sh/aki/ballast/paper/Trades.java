@@ -85,7 +85,7 @@ final class Trades implements Listener {
     /** Cancels every trade, giving items back. On shutdown. */
     void cancelAll() {
         for (TradeSession s : sessions.values().stream().distinct().toList()) {
-            s.cancel(null);
+            s.stop();
         }
     }
 

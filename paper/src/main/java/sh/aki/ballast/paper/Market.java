@@ -131,13 +131,13 @@ final class Market {
         long expires = System.currentTimeMillis() + s.days() * 86_400_000L;
         UUID id = player.getUniqueId();
         plugin.accounts().async(() -> {
-            if (store.count(id) >= s.maxListings()) {
+            MarketStore.Listed r = store.list(id, Items.encode(listed), Items.key(listed), Items.name(listed), count,
+                    Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName(), s.maxListings());
+            if (r.status() == Status.INVALID && r.id() == MarketStore.LIMIT) {
                 giveBack(id, listed);
                 m.send(player, "market.sell.too-many", Placeholder.unparsed("max", Integer.toString(s.maxListings())));
                 return;
             }
-            MarketStore.Listed r = store.list(id, Items.encode(listed), Items.key(listed), Items.name(listed), count,
-                    Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName());
             if (r.status() != Status.OK) {
                 giveBack(id, listed);
                 m.send(player, r.status() == Status.NOT_ENOUGH ? "market.sell.no-fee" : "error");
@@ -314,10 +314,11 @@ final class Market {
                 }
             }
             Bukkit.getScheduler().runTask(plugin, () -> {
+                // giveBack puts it back in the mailbox if they left meanwhile.
                 for (ItemStack item : got) {
-                    give(player, item);
+                    giveBack(id, item);
                 }
-                if (!got.isEmpty()) {
+                if (!got.isEmpty() && player.isOnline()) {
                     plugin.messages().send(player, "mail.received",
                             Placeholder.unparsed("count", Integer.toString(got.size())));
                 }
@@ -337,14 +338,20 @@ final class Market {
 
     /** Gives an item back after a failed sale: to the player if here, else to their mailbox. Any thread. */
     void giveBack(UUID id, ItemStack item) {
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) {
-                give(p, item);
-            } else {
-                plugin.accounts().async(() -> store.send(id, Items.encode(item), Items.name(item)), () -> { });
-            }
-        });
+        if (Bukkit.isPrimaryThread()) {
+            handOver(id, item);
+        } else {
+            Bukkit.getScheduler().runTask(plugin, () -> handOver(id, item));
+        }
+    }
+
+    private void handOver(UUID id, ItemStack item) {
+        Player p = Bukkit.getPlayer(id);
+        if (p != null && p.isOnline()) {
+            give(p, item);
+        } else {
+            plugin.accounts().async(() -> store.send(id, Items.encode(item), Items.name(item)), () -> { });
+        }
     }
 
     private static void give(Player player, ItemStack item) {

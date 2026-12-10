@@ -435,6 +435,29 @@ abstract class StoreContract {
     }
 
     @Test
+    void soldOrResizedLandCanNotBeTakenBack() throws Exception {
+        var lands = new sh.aki.ballast.core.land.LandStore(store);
+        lands.migrate();
+        var trade = new sh.aki.ballast.core.land.LandTrade(store, lands);
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        var home = lands.create(land(alice, 0, 0, 19, 19), 0, 3).claim();
+        trade.offer(home.id(), Money.of(500));
+        // Shrunk after the buyer looked: the buyer doesn't pay for the smaller land.
+        var small = lands.resize(home, sh.aki.ballast.core.land.Box.of("w", 0, 0, 9, 9), 0, 0, 3);
+        assertEquals(Status.OK, small.status());
+        assertEquals(Status.NO_ACCOUNT, trade.buy(home, bob, Money.of(500), 0, 5));
+        assertEquals(Money.of(1000), store.account(bob).orElseThrow().balance());
+        // Bought as it is now; the seller's old dialogs can no longer give it up or shrink it for a refund.
+        assertEquals(Status.OK, trade.buy(small.claim(), bob, Money.of(500), 0, 5));
+        assertTrue(!lands.delete(small.claim(), 100));
+        assertEquals(Status.NO_ACCOUNT, lands.resize(small.claim(), sh.aki.ballast.core.land.Box.of("w", 0, 0, 4, 4),
+                0, 100, 3).status());
+        assertEquals(Money.of(1500), store.account(alice).orElseThrow().balance());
+        assertEquals(bob, lands.get(home.id()).owner());
+    }
+
+    @Test
     void landIsSoldAndPlotsAreRented() throws Exception {
         var lands = new sh.aki.ballast.core.land.LandStore(store);
         lands.migrate();

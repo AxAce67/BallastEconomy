@@ -78,10 +78,19 @@ public final class MarketStore {
     /** Puts an item up for sale, paying the listing fee. The caller has already taken the item from the player. */
     public Listed list(UUID seller, String item, String key, String name, int amount, Money price, Money fee,
             long expires, String server) throws SQLException {
+        return list(seller, item, key, name, amount, price, fee, expires, server, Integer.MAX_VALUE);
+    }
+
+    /** As above, refusing (INVALID with id {@link #LIMIT}) when the seller already has {@code max} listings. */
+    public Listed list(UUID seller, String item, String key, String name, int amount, Money price, Money fee,
+            long expires, String server, int max) throws SQLException {
         if (amount < 1 || price.amount() < 1) {
             return new Listed(Status.INVALID, 0);
         }
         return store.transaction(tx -> {
+            if (full(tx.connection(), seller, max)) {
+                return new Listed(Status.INVALID, LIMIT);
+            }
             if (fee.amount() > 0) {
                 Status s = tx.withdraw(seller, fee, Reason.FEE, "listing");
                 if (s != Status.OK) {
@@ -120,21 +129,8 @@ public final class MarketStore {
             return new Listed(Status.INVALID, 0);
         }
         return store.transaction(tx -> {
-            // Lock the seller's account row first, so two listings at once are counted one after the other.
-            try (PreparedStatement p = tx.connection().prepareStatement(
-                    "UPDATE " + accounts + " SET balance = balance WHERE id = ?")) {
-                p.setString(1, seller.toString());
-                p.executeUpdate();
-            }
-            try (PreparedStatement p = tx.connection().prepareStatement(
-                    "SELECT COUNT(*) FROM " + listings + " WHERE seller = ? AND status = 'ACTIVE'")) {
-                p.setString(1, seller.toString());
-                try (ResultSet r = p.executeQuery()) {
-                    r.next();
-                    if (r.getInt(1) >= max) {
-                        return new Listed(Status.INVALID, LIMIT);
-                    }
-                }
+            if (full(tx.connection(), seller, max)) {
+                return new Listed(Status.INVALID, LIMIT);
             }
             String item = null;
             try (PreparedStatement p = tx.connection().prepareStatement(
@@ -218,6 +214,28 @@ public final class MarketStore {
 
     /** The id given with INVALID when a seller has as many listings as they may. */
     public static final long LIMIT = -1;
+
+    /**
+     * Whether a seller has {@code max} listings already. Locks their account row first, so two listings at once
+     * (from the game and the web, say) are counted one after the other.
+     */
+    private boolean full(Connection c, UUID seller, int max) throws SQLException {
+        if (max == Integer.MAX_VALUE) {
+            return false;
+        }
+        try (PreparedStatement p = c.prepareStatement("UPDATE " + accounts + " SET balance = balance WHERE id = ?")) {
+            p.setString(1, seller.toString());
+            p.executeUpdate();
+        }
+        try (PreparedStatement p = c.prepareStatement(
+                "SELECT COUNT(*) FROM " + listings + " WHERE seller = ? AND status = 'ACTIVE'")) {
+            p.setString(1, seller.toString());
+            try (ResultSet r = p.executeQuery()) {
+                r.next();
+                return r.getInt(1) >= max;
+            }
+        }
+    }
 
     /** An active listing, or null. */
     public Listing listing(long id) throws SQLException {

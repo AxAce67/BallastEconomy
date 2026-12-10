@@ -84,6 +84,12 @@ final class Web {
             String path = x.getRequestURI().getPath();
             String method = x.getRequestMethod();
             if (path.equals("/login") && method.equals("GET")) {
+                // The page asks who the link is for and lets the player confirm (see login below).
+                x.getResponseHeaders().set("Cache-Control", "no-store");
+                file(x, "index.html");
+            } else if (path.equals("/login/who") && method.equals("GET")) {
+                who(x);
+            } else if (path.equals("/login") && method.equals("POST")) {
                 login(x);
             } else if (path.startsWith("/api/")) {
                 api(x, path.substring(5), method);
@@ -118,18 +124,39 @@ final class Web {
 
     // --- Signing in -----------------------------------------------------------------------------------------
 
-    private void login(HttpExchange x) throws IOException, SQLException {
-        String token = query(x).get("t");
-        String session = store.redeem(token, SESSION_MILLIS, ADMIN_SESSION_MILLIS);
-        if (session == null) {
-            x.getResponseHeaders().set("Location", "/?signin=expired");
-        } else {
-            x.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + session + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
-                    + SESSION_MILLIS / 1000 + (settings.secure() ? "; Secure" : ""));
-            x.getResponseHeaders().set("Location", "/");
-        }
+    /** Whose link this is, so the page can say "sign in as Alice?" before using it. */
+    private void who(HttpExchange x) throws IOException, SQLException {
         x.getResponseHeaders().set("Cache-Control", "no-store");
-        x.sendResponseHeaders(303, -1);
+        WebStore.Session s = store.peek(query(x).get("t"));
+        if (s == null) {
+            json(x, 404, Map.of("error", "expired"));
+            return;
+        }
+        String name = plugin.accounts().store().account(s.player()).map(a -> a.name()).orElse("?");
+        WebStore.Session now = store.session(cookie(x));
+        String current = now == null ? "" : plugin.accounts().store().account(now.player()).map(a -> a.name())
+                .orElse("?");
+        json(x, 200, Map.of("name", name, "current", current));
+    }
+
+    /**
+     * Uses the link. A POST with our header, which other sites can't send, so nobody can sign a player in as
+     * someone else just by getting them to open a link: the page shows whose link it is and they confirm.
+     */
+    private void login(HttpExchange x) throws IOException, SQLException {
+        x.getResponseHeaders().set("Cache-Control", "no-store");
+        if (!"1".equals(x.getRequestHeaders().getFirst("X-Ballast"))) {
+            json(x, 403, Map.of("error", "header"));
+            return;
+        }
+        String session = store.redeem(query(x).get("t"), SESSION_MILLIS, ADMIN_SESSION_MILLIS);
+        if (session == null) {
+            json(x, 404, Map.of("error", "expired"));
+            return;
+        }
+        x.getResponseHeaders().add("Set-Cookie", COOKIE + "=" + session + "; Path=/; HttpOnly; SameSite=Strict; Max-Age="
+                + SESSION_MILLIS / 1000 + (settings.secure() ? "; Secure" : ""));
+        json(x, 200, Map.of("ok", true));
     }
 
     private String cookie(HttpExchange x) {

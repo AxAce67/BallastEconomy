@@ -46,6 +46,8 @@ final class TradeSession {
     private final Side a;
     private final Side b;
     private boolean paying;
+    /** How the payment went, set by the worker; read when the server stops in the middle of it. */
+    private volatile Status paid;
     private boolean over;
 
     TradeSession(BallastPlugin plugin, Trades trades, Player a, Player b) {
@@ -160,13 +162,22 @@ final class TradeSession {
                 }
                 return r;
             }, r -> r == Status.OK);
+            paid = s;
             accounts.refresh(a.player.getUniqueId());
             accounts.refresh(b.player.getUniqueId());
             Bukkit.getScheduler().runTask(plugin, () -> finish(s));
-        }, () -> Bukkit.getScheduler().runTask(plugin, () -> finish(Status.INVALID)));
+        }, () -> {
+            if (paid == null) {
+                paid = Status.INVALID;
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> finish(paid));
+        });
     }
 
     private void finish(Status s) {
+        if (over || !paying) {
+            return;
+        }
         paying = false;
         if (s != Status.OK) {
             a.ready = false;
@@ -194,6 +205,39 @@ final class TradeSession {
             side.player.playSound(side.player.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.8f, 1f);
         }
         trades.ended(this);
+    }
+
+    /**
+     * The server is stopping. If the money is moving, waits for it (the worker is still running) and then swaps
+     * or hands back according to how it went, so nobody pays without getting the items. Main thread.
+     */
+    void stop() {
+        if (over) {
+            return;
+        }
+        if (paying) {
+            long until = System.currentTimeMillis() + 10_000;
+            while (paid == null && System.currentTimeMillis() < until) {
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            Status s = paid;
+            if (s == null) {
+                plugin.getLogger().severe("A trade between " + a.player.getName() + " and " + b.player.getName()
+                        + " was paying when the server stopped; check their balances. Items go back to their owners.");
+                paying = false;
+            } else {
+                finish(s);
+                if (over) {
+                    return;
+                }
+            }
+        }
+        cancel(null);
     }
 
     /** Ends the trade without swapping: everyone gets their own items back. */

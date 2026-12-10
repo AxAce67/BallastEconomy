@@ -59,6 +59,7 @@ final class JobListener implements Listener {
             return size() > 4096;
         }
     };
+    private final BallastPlugin plugin;
     private final Map<Location, Long> broken = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Location, Long> eldest) {
@@ -67,6 +68,7 @@ final class JobListener implements Listener {
     };
 
     JobListener(BallastPlugin plugin, JobService jobs) {
+        this.plugin = plugin;
         this.jobs = jobs;
         this.placed = new PlacedBlocks(plugin);
         this.explored = new NamespacedKey(plugin, "explored");
@@ -139,20 +141,50 @@ final class JobListener implements Listener {
             return;
         }
         ItemStack result = event.getRecipe().getResult();
-        int times = 1;
+        if (result.getAmount() < 1) {
+            return;
+        }
+        int most = 1;
         if (event.isShiftClick()) {
-            // Shift-click crafts as many as the fewest ingredients allow.
-            times = Integer.MAX_VALUE;
+            // Shift-click crafts at most as many as the fewest ingredients allow.
+            most = Integer.MAX_VALUE;
             for (ItemStack in : event.getInventory().getMatrix()) {
                 if (in != null && !in.getType().isAir()) {
-                    times = Math.min(times, in.getAmount());
+                    most = Math.min(most, in.getAmount());
                 }
             }
-            if (times == Integer.MAX_VALUE) {
-                times = 1;
+            if (most == Integer.MAX_VALUE) {
+                most = 1;
             }
         }
-        jobs.earn(player, ActionType.CRAFT, key(result.getType()), (double) times * result.getAmount());
+        // The event comes before the game checks there is room for the result, so pay for what really arrived:
+        // a full inventory or a different item on the cursor makes nothing.
+        int before = held(player, result);
+        int cap = most;
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            int made = Math.min(cap, Math.max(0, held(player, result) - before) / result.getAmount());
+            if (made > 0) {
+                jobs.earn(player, ActionType.CRAFT, key(result.getType()), (double) made * result.getAmount());
+            }
+        });
+    }
+
+    /** How many of an item a player has in their inventory and on the cursor. */
+    private static int held(Player player, ItemStack item) {
+        int n = 0;
+        for (ItemStack i : player.getInventory().getStorageContents()) {
+            if (i != null && i.isSimilar(item)) {
+                n += i.getAmount();
+            }
+        }
+        ItemStack cursor = player.getItemOnCursor();
+        if (cursor.isSimilar(item)) {
+            n += cursor.getAmount();
+        }
+        return n;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

@@ -190,6 +190,13 @@ final class Shops {
             m.send(player, "shop.already");
             return false;
         }
+        // Only a chest you could open and break yourself: otherwise anyone could sell what is in someone else's.
+        Land land = plugin.land();
+        if (land != null && !(land.can(player, chest, sh.aki.ballast.core.land.Flag.BUILD)
+                && land.can(player, chest, sh.aki.ballast.core.land.Flag.CONTAINERS))) {
+            m.send(player, "shop.not-yours");
+            return false;
+        }
         return true;
     }
 
@@ -243,6 +250,18 @@ final class Shops {
                 });
     }
 
+    /** Items for a player who has left: to their mailbox, or dropped where they were if there is no market. */
+    private void toAbsent(UUID id, List<ItemStack> items, Location where) {
+        Market market = plugin.market();
+        for (ItemStack item : items) {
+            if (market != null) {
+                market.giveBack(id, item);
+            } else {
+                where.getWorld().dropItemNaturally(where, item);
+            }
+        }
+    }
+
     private void trade(Player player, Block chest, Shop shop, int times) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
@@ -265,6 +284,10 @@ final class Shops {
             Status s = store.pay(shop, id, times, plugin.fee(settings.salesFee()));
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (s != Status.OK) {
+                    if (!shop.selling() && !player.isOnline()) {
+                        toAbsent(id, moved, player.getLocation());
+                        return;
+                    }
                     put(from, moved, chest.getLocation());
                     m.send(player, switch (s) {
                         case NOT_ENOUGH -> shop.selling() ? "shop.no-money" : "shop.owner-no-money";
@@ -272,7 +295,12 @@ final class Shops {
                     });
                     return;
                 }
-                put(to, moved, shop.selling() ? player.getLocation() : chest.getLocation());
+                if (shop.selling() && !player.isOnline()) {
+                    // Paid, then left before the goods were handed over: they wait in the mailbox.
+                    toAbsent(id, moved, player.getLocation());
+                } else {
+                    put(to, moved, shop.selling() ? player.getLocation() : chest.getLocation());
+                }
                 a.async(() -> {
                     a.refresh(id);
                     a.refresh(shop.owner());

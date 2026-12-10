@@ -118,6 +118,21 @@ public final class WebStore {
         return raw;
     }
 
+    /** Who a token would sign in, without using it up; null if unknown or old. */
+    public Session peek(String token) throws SQLException {
+        if (token == null || token.length() > 100) {
+            return null;
+        }
+        try (Connection c = store.connection(); PreparedStatement ps = c.prepareStatement(
+                "SELECT player, rights, expires FROM " + tokens + " WHERE hash = ? AND expires > ?")) {
+            ps.setString(1, hash(token));
+            ps.setLong(2, store.now());
+            try (ResultSet r = ps.executeQuery()) {
+                return r.next() ? Session.of(r.getString(1), r.getInt(2), r.getLong(3)) : null;
+            }
+        }
+    }
+
     /** The session for a cookie, or null. */
     public Session session(String raw) throws SQLException {
         if (raw == null || raw.length() > 100) {

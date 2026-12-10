@@ -2,7 +2,7 @@
 # Buying and listing from the web, with links from web-market.mjs. Needs jq.
 #   e2e/web-market.sh <base url> <Alice's link> <Bob's link>
 U=$1; T=$(mktemp -d)
-curl -s -o /dev/null -c $T/a "$2"; curl -s -o /dev/null -c $T/b "$3"
+curl -s -o /dev/null -X POST -H "X-Ballast: 1" -c $T/a "$2"; curl -s -o /dev/null -X POST -H "X-Ballast: 1" -c $T/b "$3"
 get() { curl -s -b $T/$1 "$U/api/$2"; }
 post() { curl -s -X POST -H 'X-Ballast: 1' -b $T/$1 "$U/api/$2"; }
 check() { if [ "$2" = "$3" ]; then echo "[check] $1: true"; else echo "[check] $1: false (got $2, wanted $3)"; fi; }

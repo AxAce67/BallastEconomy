@@ -46,6 +46,10 @@ final class ShopListener implements Listener {
             return;
         }
         event.setCancelled(true);
+        if (!event.getPlayer().hasPermission("ballast.shop")) {
+            plugin.messages().send(event.getPlayer(), "shop.no-permission");
+            return;
+        }
         shops.open(event.getPlayer(), block);
     }
 

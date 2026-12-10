@@ -187,9 +187,10 @@ public final class LandStore {
                 return new Result(Status.INVALID, blocking);
             }
             Box from = claim.box();
+            // Still this owner's: the land may have been sold since the dialog opened.
             try (PreparedStatement ps = tx.connection().prepareStatement("UPDATE " + claims
                     + " SET min_x = ?, min_z = ?, max_x = ?, max_z = ? WHERE id = ? AND min_x = ? AND min_z = ?"
-                    + " AND max_x = ? AND max_z = ?")) {
+                    + " AND max_x = ? AND max_z = ? AND " + ownerIs(claim))) {
                 ps.setInt(1, to.minX());
                 ps.setInt(2, to.minZ());
                 ps.setInt(3, to.maxX());
@@ -199,6 +200,9 @@ public final class LandStore {
                 ps.setInt(7, from.minZ());
                 ps.setInt(8, from.maxX());
                 ps.setInt(9, from.maxZ());
+                if (claim.owner() != null) {
+                    ps.setString(10, claim.owner().toString());
+                }
                 if (ps.executeUpdate() != 1) {
                     return new Result(Status.NO_ACCOUNT, null);
                 }
@@ -213,12 +217,21 @@ public final class LandStore {
         }, r -> r.status() == Status.OK);
     }
 
-    /** Gives up land, giving back {@code refund}. False when it was already gone. */
+    /** "owner = ?" for a player's land, "owner IS NULL" for the server's. */
+    private static String ownerIs(Claim claim) {
+        return claim.owner() == null ? "owner IS NULL" : "owner = ?";
+    }
+
+    /** Gives up land, giving back {@code refund}. False when it was already gone or has changed hands. */
     public boolean delete(Claim claim, long refund) throws SQLException {
         return store.transaction(tx -> {
             lock(tx.connection());
-            try (PreparedStatement ps = tx.connection().prepareStatement("DELETE FROM " + claims + " WHERE id = ?")) {
+            try (PreparedStatement ps = tx.connection().prepareStatement(
+                    "DELETE FROM " + claims + " WHERE id = ? AND " + ownerIs(claim))) {
                 ps.setLong(1, claim.id());
+                if (claim.owner() != null) {
+                    ps.setString(2, claim.owner().toString());
+                }
                 if (ps.executeUpdate() != 1) {
                     return false;
                 }

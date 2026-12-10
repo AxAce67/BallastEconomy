@@ -15,6 +15,8 @@ const T = ja ? {
   owned: '持っている土地', rented: '借りている区画', forSale: '売りに出ている土地', size: '広さ', place: '場所',
   taxUntil: '税の期限', overdue: '未払い', server: 'サーバー', rent: '家賃 / 日', owner: '持ち主', plots: '区画',
   noLand: '土地を持っていません。ゲーム内で /land から買えます。', landOff: 'このサーバーでは土地がオフです。',
+  signinAs: n => `${n} としてログインしますか？`, signinSwitch: n => `今は ${n} でログインしています。切り替わります。`,
+  signinGo: 'ログインする', signinWrong: '自分の名前でなければ、このページを閉じてください。',
   signinTitle: 'ログインしてください', signinBody: 'ゲーム内で <code>/web</code> と入力すると、ログイン用のリンクが届きます。',
   expired: 'リンクの期限が切れたか、もう使われています。もう一度 /web を使ってください。',
   tuneTitle: '経済と目標', tuneOff: 'このサーバーでは自動調整がオフです。', measured: '実測 / 時', target: '目標 / 時',
@@ -47,6 +49,8 @@ const T = ja ? {
   owned: 'Your land', rented: 'Plots you rent', forSale: 'Land for sale', size: 'Size', place: 'Where',
   taxUntil: 'Tax paid until', overdue: 'Unpaid', server: 'Server', rent: 'Rent / day', owner: 'Owner', plots: 'Plots',
   noLand: "You don't own land. Buy some in game with /land.", landOff: 'Land is turned off on this server.',
+  signinAs: n => `Sign in as ${n}?`, signinSwitch: n => `You are signed in as ${n} now; this switches.`,
+  signinGo: 'Sign in', signinWrong: "If that isn't you, close this page.",
   signinTitle: 'Please sign in', signinBody: 'Type <code>/web</code> in game for a sign-in link.',
   expired: 'That link has run out or was used already. Use /web again.',
   tuneTitle: 'Economy against its targets', tuneOff: 'Tuning is turned off on this server.', measured: 'Measured / h',
@@ -322,7 +326,26 @@ async function open(name) {
   try { await sections[name](); } catch (e) { if (e.message !== 'signin') show(h('p', { class: 'notice' }, T.failed)); }
 }
 
+/** A sign-in link: say whose it is and let them confirm, so nobody can sign them in as someone else. */
+async function confirmSignin() {
+  const t = new URLSearchParams(location.search).get('t') || '';
+  history.replaceState(null, '', '/');
+  const res = await fetch('/login/who?t=' + encodeURIComponent(t));
+  if (!res.ok) { history.replaceState(null, '', '/?signin=expired'); signin(); return; }
+  const who = await res.json();
+  const go = h('button', { class: 'btn', onclick: async () => {
+    go.disabled = true;
+    const r = await fetch('/login?t=' + encodeURIComponent(t), { method: 'POST', headers: { 'X-Ballast': '1' } });
+    if (r.ok) location.replace('/');
+    else { history.replaceState(null, '', '/?signin=expired'); signin(); }
+  } }, T.signinGo);
+  show(h('div', { class: 'signin' }, h('h1', {}, T.signinAs(who.name)),
+    who.current && who.current !== who.name ? h('p', { class: 'notice' }, T.signinSwitch(who.current)) : null,
+    h('p', { class: 'sub' }, T.signinWrong), go));
+}
+
 async function start() {
+  if (location.pathname === '/login') { confirmSignin(); return; }
   try { me = await api('me'); } catch (e) { return; }
   const names = ['home', 'history', 'market', 'land'].concat(me.admin ? ['admin'] : []);
   document.getElementById('tabs').replaceChildren(...names.map(n => {

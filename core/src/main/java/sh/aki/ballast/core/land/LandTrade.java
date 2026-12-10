@@ -108,7 +108,8 @@ public final class LandTrade {
     public Status buy(Claim seen, UUID buyer, Money price, double fee, int maxClaims) throws SQLException {
         return store.transaction(tx -> {
             Claim c = lands.get(tx.connection(), seen.id());
-            if (c == null || c.owner() == null || !c.owner().equals(seen.owner())) {
+            // Same owner and the same land: it may have been resized since the buyer looked.
+            if (c == null || c.owner() == null || !c.owner().equals(seen.owner()) || !c.box().equals(seen.box())) {
                 return Status.NO_ACCOUNT;
             }
             if (c.owner().equals(buyer)) {

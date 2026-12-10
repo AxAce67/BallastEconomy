@@ -22,12 +22,40 @@ public enum Dialect {
         return this == MYSQL ? "MEDIUMTEXT" : "TEXT";
     }
 
+    /** Advisory lock id for creating tables on PostgreSQL ("ballast" in ASCII). */
+    private static final long MIGRATION_LOCK = 0x62616c6c617374L;
+
+    /**
+     * Two servers starting at once on an empty database would both create the same table, and PostgreSQL's IF
+     * NOT EXISTS doesn't cover that race. Call before creating tables inside a transaction: one lock for all of
+     * Ballast's tables, held until the transaction ends. Nothing on other databases.
+     */
+    public void lockTables(java.sql.Statement s) throws java.sql.SQLException {
+        if (this == POSTGRESQL) {
+            s.execute("SELECT pg_advisory_xact_lock(" + MIGRATION_LOCK + ")");
+        }
+    }
+
+    /** As {@link #lockTables}, for work outside a transaction: held until {@link #unlockTables}. */
+    public void lockTablesUntilDone(java.sql.Statement s) throws java.sql.SQLException {
+        if (this == POSTGRESQL) {
+            s.execute("SELECT pg_advisory_lock(" + MIGRATION_LOCK + ")");
+        }
+    }
+
+    public void unlockTables(java.sql.Statement s) throws java.sql.SQLException {
+        if (this == POSTGRESQL) {
+            s.execute("SELECT pg_advisory_unlock(" + MIGRATION_LOCK + ")");
+        }
+    }
+
     /**
      * Creates a table and its indexes if missing. Indexes are "name (columns)"; MySQL has no CREATE INDEX IF NOT
      * EXISTS, so there they go inside CREATE TABLE.
      */
     public void createTable(java.sql.Statement s, String table, String columns, String... indexes)
             throws java.sql.SQLException {
+        lockTables(s);
         StringBuilder sql = new StringBuilder("CREATE TABLE IF NOT EXISTS ").append(table).append(" (").append(columns);
         if (this == MYSQL) {
             for (String index : indexes) {

@@ -21,7 +21,8 @@ final class Signals {
     static final String TUNING = "tuning";
     static final String BOOSTS = "boosts";
     static final String CHANNEL = "ballast:signal";
-    private static final long QUIET_MILLIS = 250;
+    /** At most one signal per topic this often; one more is sent at the end of a burst, so none is lost. */
+    private static final long QUIET_MILLIS = 50;
 
     interface Link {
         void send(String payload);
@@ -33,7 +34,14 @@ final class Signals {
     private final String server;
     private final Map<String, Runnable> handlers = new ConcurrentHashMap<>();
     private final Map<String, Long> lastSent = new ConcurrentHashMap<>();
-    private final Map<String, Long> lastRun = new ConcurrentHashMap<>();
+    private final Map<String, java.util.concurrent.atomic.AtomicBoolean> trailing = new ConcurrentHashMap<>();
+    private final Map<String, java.util.concurrent.atomic.AtomicBoolean> queued = new ConcurrentHashMap<>();
+    private final java.util.concurrent.ScheduledExecutorService timer =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "Ballast signals");
+                t.setDaemon(true);
+                return t;
+            });
     private volatile Link link;
 
     Signals(BallastPlugin plugin, String server) {
@@ -55,18 +63,36 @@ final class Signals {
         handlers.put(topic, handler);
     }
 
-    /** Tells the other servers. A burst of the same topic is sent once. Any thread. */
+    /**
+     * Tells the other servers. During a burst of the same topic one goes at once and one more at the end of each
+     * quiet window, so the last change is always told. Any thread.
+     */
     void send(String topic) {
-        Link l = link;
-        if (l == null) {
+        if (link == null) {
             return;
         }
         long now = System.currentTimeMillis();
         Long last = lastSent.get(topic);
         if (last != null && now - last < QUIET_MILLIS) {
+            var pending = trailing.computeIfAbsent(topic, k -> new java.util.concurrent.atomic.AtomicBoolean());
+            if (pending.compareAndSet(false, true)) {
+                timer.schedule(() -> {
+                    pending.set(false);
+                    lastSent.put(topic, System.currentTimeMillis());
+                    publish(topic);
+                }, QUIET_MILLIS - (now - last), java.util.concurrent.TimeUnit.MILLISECONDS);
+            }
             return;
         }
         lastSent.put(topic, now);
+        publish(topic);
+    }
+
+    private void publish(String topic) {
+        Link l = link;
+        if (l == null) {
+            return;
+        }
         try {
             l.send(server + "|" + topic);
         } catch (RuntimeException e) {
@@ -81,16 +107,21 @@ final class Signals {
         }
         String topic = payload.substring(bar + 1);
         Runnable h = handlers.get(topic);
-        long now = System.currentTimeMillis();
-        Long last = lastRun.get(topic);
-        if (h == null || last != null && now - last < QUIET_MILLIS) {
+        if (h == null) {
             return;
         }
-        lastRun.put(topic, now);
-        plugin.accounts().async(h::run, () -> { });
+        // Several arriving before the handler gets to run make one run; one arriving after it starts makes another.
+        var q = queued.computeIfAbsent(topic, k -> new java.util.concurrent.atomic.AtomicBoolean());
+        if (q.compareAndSet(false, true)) {
+            plugin.accounts().async(() -> {
+                q.set(false);
+                h.run();
+            }, () -> q.set(false));
+        }
     }
 
     void close() {
+        timer.shutdownNow();
         Link l = link;
         link = null;
         if (l != null) {

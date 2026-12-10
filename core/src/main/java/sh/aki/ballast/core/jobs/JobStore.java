@@ -37,6 +37,7 @@ public final class JobStore {
     public void migrate() throws SQLException {
         store.transaction(tx -> {
             try (Statement s = tx.connection().createStatement()) {
+                store.dialect().lockTables(s);
                 s.execute("CREATE TABLE IF NOT EXISTS " + members + " ("
                         + "player CHAR(36) NOT NULL, "
                         + "job VARCHAR(32) NOT NULL, "

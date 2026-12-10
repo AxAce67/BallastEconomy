@@ -61,6 +61,17 @@ public final class EconomyStore {
     /** Creates or updates the tables. Safe to run from several servers at once. */
     public void migrate() throws SQLException {
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
+            dialect.lockTablesUntilDone(s);
+            try {
+                migrate(c, s);
+            } finally {
+                dialect.unlockTables(s);
+            }
+        }
+    }
+
+    private void migrate(Connection c, Statement s) throws SQLException {
+        {
             s.execute("CREATE TABLE IF NOT EXISTS " + meta + " (k VARCHAR(64) PRIMARY KEY, v VARCHAR(255) NOT NULL)");
             int version = schemaVersion(c);
             if (version > SCHEMA) {

@@ -6,14 +6,14 @@
 
 Money, jobs, trading and land in one plugin that keeps an eye on prices (Minecraft, Paper / Purpur)
 
-[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BallastEconomy/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BallastEconomy/actions/workflows/ci.yml) [![license](https://img.shields.io/github/license/AxAce67/BallastEconomy)](LICENSE)<br>
+[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BallastEconomy/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BallastEconomy/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/BallastEconomy?include_prereleases&label=release)](https://github.com/AxAce67/BallastEconomy/releases) [![license](https://img.shields.io/github/license/AxAce67/BallastEconomy)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.8%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 **English** | [日本語](README.ja.md)
 
 </div>
 
-Download: [CraftShelf](https://shelf.aki.sh/en/p/ballast-economy)
+Download: [CraftShelf](https://shelf.aki.sh/en/p/ballast-economy) · [GitHub Releases](https://github.com/AxAce67/BallastEconomy/releases)
 
 One plugin for money, jobs, trading and land.
 

@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -428,7 +429,7 @@ final class Land {
                 return;
             }
         }
-                long diff = c.serverRun() ? 0 : price(to.area()) - price(c.box().area());
+        long diff = c.serverRun() ? 0 : price(to.area()) - price(c.box().area());
         long charge = Math.max(0, diff);
         long refund = diff < 0 ? (long) Math.floor(-diff * settings.refund()) : 0;
         List<Component> lines = List.of(
@@ -474,9 +475,15 @@ final class Land {
                 m.get(p, "land.abandon.warn")), m.get(p, "land.abandon.confirm"), m.get(p, "cancel"),
                 () -> plugin.accounts().async(() -> {
                     boolean done = store.delete(c, refund);
+                    Claim left = done ? null : store.get(c.id());
                     Bukkit.getScheduler().runTask(plugin, () -> {
-                        index.remove(c.id());
-                        plots.remove(c.id());
+                        if (left != null) {
+                            // Changed meanwhile (sold, say): it is still someone's, and stays protected.
+                            index.put(left);
+                        } else {
+                            index.remove(c.id());
+                            plots.remove(c.id());
+                        }
                         if (done) {
                             refreshBalance(c.owner());
                             m.send(p, "land.abandoned");
@@ -556,7 +563,7 @@ final class Land {
             Status s = store.payTax(fresh, tax, from + days * DAY);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (s == Status.OK) {
-                    index.put(fresh.withPaidUntil(from + days * DAY));
+                    paidUntil(c.id(), from + days * DAY);
                     refreshBalance(c.owner());
                     m.send(p, "land.tax.paid", Placeholder.unparsed("price",
                             plugin.accounts().format(Money.of(tax))), Placeholder.unparsed("days",
@@ -590,42 +597,58 @@ final class Land {
                 due.add(c);
             }
         }
-        Messages m = plugin.messages();
         for (Claim c : due) {
-            Claim fresh = store.get(c.id());
-            if (fresh == null || fresh.paidUntil() > now) {
-                continue;
+            try {
+                collect(c, now);
+            } catch (SQLException | RuntimeException e) {
+                plugin.getLogger().log(Level.WARNING, "Could not collect the tax of land " + c.id(), e);
             }
-            long tax = dailyTax(fresh, store.count(fresh.owner()));
-            Status s = store.payTax(fresh, tax, fresh.paidUntil() + DAY);
-            Player owner = Bukkit.getPlayer(fresh.owner());
-            if (s == Status.OK) {
-                refreshBalance(fresh.owner());
-                Bukkit.getScheduler().runTask(plugin, () -> index.put(fresh.withPaidUntil(fresh.paidUntil() + DAY)));
-                continue;
-            }
-            if (s != Status.NOT_ENOUGH) {
-                continue;
-            }
-            long overdue = now - fresh.paidUntil();
-            if (overdue > settings.graceDays() * DAY) {
-                if (store.delete(fresh, 0)) {
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        index.remove(fresh.id());
-                        plots.remove(fresh.id());
-                    });
-                    plugin.getLogger().info("Let go of land " + fresh.id() + " (" + fresh.ownerName()
-                            + "): tax unpaid for " + settings.graceDays() + " days.");
-                    if (owner != null) {
-                        m.send(owner, "land.tax.lost", Placeholder.unparsed("land", fresh.name().isBlank()
-                                ? Long.toString(fresh.id()) : fresh.name()));
-                    }
+        }
+    }
+
+    /** Notes how far the tax is paid, keeping whatever else changed meanwhile. Main thread. */
+    private void paidUntil(long id, long until) {
+        Claim now = index.get(id);
+        if (now != null) {
+            index.put(now.withPaidUntil(until));
+        }
+    }
+
+    private void collect(Claim c, long now) throws SQLException {
+        Messages m = plugin.messages();
+        Claim fresh = store.get(c.id());
+        if (fresh == null || fresh.paidUntil() > now) {
+            return;
+        }
+        long tax = dailyTax(fresh, store.count(fresh.owner()));
+        Status s = store.payTax(fresh, tax, fresh.paidUntil() + DAY);
+        Player owner = Bukkit.getPlayer(fresh.owner());
+        if (s == Status.OK) {
+            refreshBalance(fresh.owner());
+            Bukkit.getScheduler().runTask(plugin, () -> paidUntil(fresh.id(), fresh.paidUntil() + DAY));
+            return;
+        }
+        if (s != Status.NOT_ENOUGH) {
+            return;
+        }
+        long overdue = now - fresh.paidUntil();
+        if (overdue > settings.graceDays() * DAY) {
+            if (store.delete(fresh, 0)) {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    index.remove(fresh.id());
+                    plots.remove(fresh.id());
+                });
+                plugin.getLogger().info("Let go of land " + fresh.id() + " (" + fresh.ownerName()
+                        + "): tax unpaid for " + settings.graceDays() + " days.");
+                if (owner != null) {
+                    m.send(owner, "land.tax.lost", Placeholder.unparsed("land", fresh.name().isBlank()
+                            ? Long.toString(fresh.id()) : fresh.name()));
                 }
-            } else if (owner != null) {
-                long left = Math.max(0, settings.graceDays() - overdue / DAY);
-                m.send(owner, "land.tax.overdue", Placeholder.unparsed("days", Long.toString(left)),
-                        Placeholder.unparsed("price", plugin.accounts().format(Money.of(tax))));
             }
+        } else if (owner != null) {
+            long left = Math.max(0, settings.graceDays() - overdue / DAY);
+            m.send(owner, "land.tax.overdue", Placeholder.unparsed("days", Long.toString(left)),
+                    Placeholder.unparsed("price", plugin.accounts().format(Money.of(tax))));
         }
     }
 

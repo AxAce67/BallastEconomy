@@ -11,14 +11,16 @@ import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import sh.aki.ballast.core.Database;
@@ -71,6 +73,7 @@ public final class BallastPlugin extends JavaPlugin {
     private Dialogs dialogs;
     private String serverName;
     private volatile Accounts accounts;
+    private final Queue<Runnable> handovers = new ConcurrentLinkedQueue<>();
     private volatile Messages messages;
 
     @Override
@@ -125,18 +128,6 @@ public final class BallastPlugin extends JavaPlugin {
 
         startHousekeeping();
         registerListeners();
-        // After /reload or a late load, players already here need their accounts too.
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            accounts.async(() -> {
-                accounts.join(p.getUniqueId(), p.getName());
-                if (jobs != null) {
-                    jobs.load(p.getUniqueId());
-                    if (quests != null) {
-                        quests.load(p.getUniqueId(), quests.activeJobs(p.getUniqueId()));
-                    }
-                }
-            }, () -> { });
-        }
         startDiscord();
         startPlaceholders();
         startWeb();
@@ -235,7 +226,10 @@ public final class BallastPlugin extends JavaPlugin {
 
     private void registerListeners() {
         var pm = getServer().getPluginManager();
-        pm.registerEvents(new JoinListener(accounts, jobs, quests, market, getLogger()), this);
+        JoinListener joins = new JoinListener(this);
+        pm.registerEvents(joins, this);
+        // After /reload or a late load, players already here need their accounts too.
+        Bukkit.getOnlinePlayers().forEach(joins::arrived);
         pm.registerEvents(new Menu.Clicks(), this);
         death = new DeathListener(this, DeathListener.Settings.of(getConfig()));
         pm.registerEvents(death, this);
@@ -316,6 +310,29 @@ public final class BallastPlugin extends JavaPlugin {
         new TradeCommands(this, trades).register(registrar);
     }
 
+    /**
+     * Runs work on the main thread that must not be lost, such as handing over an item that was paid for: if the
+     * server stops first, it is done while stopping. Any thread.
+     */
+    void onMain(Runnable work) {
+        handovers.add(work);
+        try {
+            Bukkit.getScheduler().runTask(this, this::runHandovers);
+        } catch (IllegalPluginAccessException e) {
+            // Stopping: onDisable runs it.
+        }
+    }
+
+    private void runHandovers() {
+        for (Runnable work = handovers.poll(); work != null; work = handovers.poll()) {
+            try {
+                work.run();
+            } catch (RuntimeException e) {
+                getLogger().log(Level.SEVERE, "Could not hand something over", e);
+            }
+        }
+    }
+
     @Override
     public void onDisable() {
         if (housekeeping != null) {
@@ -339,6 +356,11 @@ public final class BallastPlugin extends JavaPlugin {
         if (discord != null) {
             discord.stop();
         }
+        if (accounts != null) {
+            // Everything still waiting is finished first; the rest here is then done on this thread.
+            accounts.close();
+            runHandovers();
+        }
         if (jobs != null) {
             jobs.flushNow();
             if (quests != null) {
@@ -348,9 +370,6 @@ public final class BallastPlugin extends JavaPlugin {
                     getLogger().log(Level.WARNING, "Could not save quest progress", e);
                 }
             }
-        }
-        if (accounts != null) {
-            accounts.close();
         }
         if (database != null) {
             database.close();

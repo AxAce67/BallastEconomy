@@ -74,6 +74,7 @@ final class JobCommands {
         switch (plugin.jobs().join(p, job.get())) {
             case JOINED -> messages.send(p, "jobs.joined", name(p, job.get()));
             case ALREADY -> messages.send(p, "jobs.already", name(p, job.get()));
+            case LOADING -> messages.send(p, "jobs.loading");
             case FULL -> messages.send(p, "jobs.full",
                     Placeholder.unparsed("max", Integer.toString(plugin.jobs().maxJobs())));
         }

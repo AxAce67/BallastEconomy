@@ -162,7 +162,11 @@ final class Market {
     void buy(Player player, Listing l) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
-        ItemStack item = Items.decode(l.item());
+        ItemStack item = Items.decodeOrNull(l.item());
+        if (item == null) {
+            m.send(player, "market.unreadable");
+            return;
+        }
         List<Component> lines = List.of(
                 m.get(player, "market.buy.price", Placeholder.unparsed("price", a.format(l.price()))),
                 m.get(player, "market.buy.seller", Placeholder.unparsed("player", String.valueOf(l.sellerName()))));
@@ -195,7 +199,7 @@ final class Market {
 
     void cancel(Player player, Listing l) {
         Messages m = plugin.messages();
-        plugin.dialogs().confirm(player, m.get(player, "market.cancel.title"), Items.decode(l.item()), List.of(),
+        plugin.dialogs().confirm(player, m.get(player, "market.cancel.title"), Items.icon(l.item(), l.name()), List.of(),
                 m.get(player, "market.cancel.confirm"), m.get(player, "cancel"), () -> plugin.accounts().async(() -> {
                     if (store.cancel(l.id(), player.getUniqueId())) {
                         m.send(player, "market.cancel.done");
@@ -263,7 +267,7 @@ final class Market {
         if (mail == null) {
             return "gone";
         }
-        ItemStack item = Bukkit.getScheduler().callSyncMethod(plugin, () -> Items.decode(mail.item()))
+        ItemStack item = Bukkit.getScheduler().callSyncMethod(plugin, () -> Items.decodeOrNull(mail.item()))
                 .get(10, TimeUnit.SECONDS);
         if (item == null || item.getType().isAir()) {
             return "gone";
@@ -321,22 +325,30 @@ final class Market {
         }
         UUID id = player.getUniqueId();
         plugin.accounts().async(() -> {
-            List<ItemStack> got = new ArrayList<>();
-            for (Mail mm : mail) {
-                if (store.claim(mm.id(), id)) {
-                    got.add(Items.decode(mm.item()));
+            int got = 0;
+            boolean unreadable = false;
+            try {
+                for (Mail mm : mail) {
+                    ItemStack item = Items.decodeOrNull(mm.item());
+                    if (item == null) {
+                        // Stays in the mailbox, for a server that can read it.
+                        unreadable = true;
+                    } else if (store.claim(mm.id(), id)) {
+                        // One by one, so a failure later leaves none claimed and not given. If they left meanwhile,
+                        // it goes back into the mailbox.
+                        giveBack(id, item);
+                        got++;
+                    }
+                }
+            } finally {
+                if (got > 0) {
+                    plugin.messages().send(player, "mail.received", Placeholder.unparsed("count",
+                            Integer.toString(got)));
+                }
+                if (unreadable) {
+                    plugin.messages().send(player, "market.unreadable");
                 }
             }
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                // giveBack puts it back in the mailbox if they left meanwhile.
-                for (ItemStack item : got) {
-                    giveBack(id, item);
-                }
-                if (!got.isEmpty() && player.isOnline()) {
-                    plugin.messages().send(player, "mail.received",
-                            Placeholder.unparsed("count", Integer.toString(got.size())));
-                }
-            });
         }, () -> plugin.messages().send(player, "error"));
     }
 
@@ -355,13 +367,13 @@ final class Market {
         if (Bukkit.isPrimaryThread()) {
             handOver(id, item);
         } else {
-            Bukkit.getScheduler().runTask(plugin, () -> handOver(id, item));
+            plugin.onMain(() -> handOver(id, item));
         }
     }
 
     private void handOver(UUID id, ItemStack item) {
         Player p = Bukkit.getPlayer(id);
-        if (p != null && p.isOnline()) {
+        if (p != null && p.isOnline() && !p.isDead()) {
             give(p, item);
         } else {
             String encoded = Items.encode(item);

@@ -310,6 +310,35 @@ abstract class StoreContract {
         assertEquals(quiet, auctions.get(quiet).id());
     }
 
+    /** A payout for someone whose level is not known here must not put them back to level 1. */
+    @Test
+    void aPayoutWithoutALevelKeepsTheSavedOne() throws Exception {
+        JobStore jobs = new JobStore(store, ZoneOffset.UTC);
+        jobs.migrate();
+        store.open(alice, "Alice", START);
+        jobs.save(alice, new Membership("miner", 7, 42, true));
+        jobs.pay(List.of(new Payout(alice, "miner", Money.of(5), 1, 1, 0, 0)));
+        assertEquals(7, jobs.load(alice).get("miner").level());
+        assertEquals(1005, store.account(alice).orElseThrow().balance().amount());
+    }
+
+    /** A seller who can't be paid (no account) must not keep the other auctions from ending. */
+    @Test
+    void oneBrokenAuctionDoesNotStopTheOthers() throws Exception {
+        MarketStore market = new MarketStore(store);
+        market.migrate();
+        AuctionStore auctions = new AuctionStore(store, market);
+        auctions.migrate();
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        long broken = auctions.start(UUID.randomUUID(), "x", "stone", "Stone", 1, Money.of(1), clock.get() + 10, "s");
+        auctions.bid(broken, bob, Money.of(10), 0.05, 0);
+        auctions.start(alice, "y", "dirt", "Dirt", 1, Money.of(1), clock.get() + 20, "s");
+        clock.addAndGet(1000);
+        assertEquals(1, auctions.settle(0, 100).size());
+        assertEquals(1, market.mailCount(alice));
+    }
+
     @Test
     void onlyOneOfTwoEqualBidsWins() throws Exception {
         MarketStore market = new MarketStore(store);

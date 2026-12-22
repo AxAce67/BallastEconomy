@@ -1,8 +1,10 @@
 package sh.aki.ballast.paper;
 
 import java.sql.SQLException;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -11,25 +13,30 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.plugin.java.JavaPlugin;
 
-/** Opens each player's account while they connect (off the main thread), so it is ready when they arrive. */
+/**
+ * Opens each player's account while they connect (off the main thread), so it is ready when they arrive.
+ *
+ * <p>Someone who connects again while still here is let in before their old connection quits, and that quit forgets
+ * what was loaded. Then, or when loading failed, it is loaded again once they have arrived.
+ */
 final class JoinListener implements Listener {
 
+    private final BallastPlugin plugin;
     private final Accounts accounts;
+    /** null when jobs are off; quests and the market likewise */
     private final JobService jobs;
-    private final Market market;
-    private final Logger log;
-
-    /** @param jobs null when jobs are off; market likewise */
     private final Quests quests;
+    private final Market market;
+    /** Players between their join and their quit. */
+    private final Set<UUID> here = ConcurrentHashMap.newKeySet();
 
-    JoinListener(Accounts accounts, JobService jobs, Quests quests, Market market, Logger log) {
-        this.quests = quests;
-        this.accounts = accounts;
-        this.jobs = jobs;
-        this.market = market;
-        this.log = log;
+    JoinListener(BallastPlugin plugin) {
+        this.plugin = plugin;
+        this.accounts = plugin.accounts();
+        this.jobs = plugin.jobs();
+        this.quests = plugin.quests();
+        this.market = plugin.market();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -38,16 +45,41 @@ final class JoinListener implements Listener {
             return;
         }
         try {
-            accounts.join(event.getUniqueId(), event.getName());
-            if (jobs != null) {
-                jobs.load(event.getUniqueId());
-                if (quests != null) {
-                    quests.load(event.getUniqueId(), quests.activeJobs(event.getUniqueId()));
-                }
-            }
-        } catch (SQLException e) {
-            log.log(Level.SEVERE, "Could not open the account of " + event.getName(), e);
+            // In turn, so what they earned before they left a moment ago is saved first.
+            accounts.inTurn(() -> open(event.getUniqueId(), event.getName()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.SEVERE, "Could not open the account of " + event.getName(), e);
         }
+    }
+
+    /** Worker thread. What is in memory for a player who is here is newer than the database and stays. */
+    private void open(UUID id, String name) throws SQLException {
+        boolean fresh = !here.contains(id);
+        if (fresh || accounts.cached(id).isEmpty()) {
+            accounts.join(id, name);
+        }
+        if (jobs != null && (fresh || !jobs.loaded(id))) {
+            jobs.load(id);
+        }
+        if (quests != null && (fresh || !quests.loaded(id))) {
+            quests.load(id, quests.activeJobs(id));
+        }
+    }
+
+    /** The player is here now. Main thread. */
+    void arrived(Player p) {
+        UUID id = p.getUniqueId();
+        here.add(id);
+        if (accounts.cached(id).isEmpty() || jobs != null && !jobs.loaded(id)) {
+            accounts.async(() -> open(id, p.getName()), () -> { });
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    void onArrive(PlayerJoinEvent event) {
+        arrived(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -57,19 +89,20 @@ final class JoinListener implements Listener {
         }
         if (quests != null) {
             Player p = event.getPlayer();
-            Bukkit.getScheduler().runTaskLater(JavaPlugin.getPlugin(BallastPlugin.class),
-                    () -> quests.greet(p), 60);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> quests.greet(p), 60);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        here.remove(id);
         if (jobs != null) {
-            jobs.unload(event.getPlayer().getUniqueId());
+            jobs.unload(id);
         }
         if (quests != null) {
-            quests.forget(event.getPlayer().getUniqueId());
+            quests.forget(id);
         }
-        accounts.quit(event.getPlayer().getUniqueId());
+        accounts.quit(id);
     }
 }

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Level;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.Reason;
@@ -276,16 +277,20 @@ public final class MarketStore {
         }
         List<Listing> expired = new ArrayList<>();
         for (long id : ids) {
-            Listing done = store.transaction(tx -> {
-                Listing l = find(tx.connection(), id);
-                if (l == null || !close(tx.connection(), id, "EXPIRED", null)) {
-                    return null;
+            try {
+                Listing done = store.transaction(tx -> {
+                    Listing l = find(tx.connection(), id);
+                    if (l == null || !close(tx.connection(), id, "EXPIRED", null)) {
+                        return null;
+                    }
+                    addMail(tx.connection(), l.seller(), l.item(), l.name() + " ×" + l.amount());
+                    return l;
+                }, l -> l != null);
+                if (done != null) {
+                    expired.add(done);
                 }
-                addMail(tx.connection(), l.seller(), l.item(), l.name() + " ×" + l.amount());
-                return l;
-            }, l -> l != null);
-            if (done != null) {
-                expired.add(done);
+            } catch (SQLException | RuntimeException e) {
+                EconomyStore.LOG.log(Level.WARNING, "Could not end listing " + id, e);
             }
         }
         return expired;

@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -148,6 +147,7 @@ final class TradeSession {
 
     private void pay() {
         paying = true;
+        paid = null;
         Accounts accounts = plugin.accounts();
         long fromA = a.money;
         long fromB = b.money;
@@ -187,7 +187,8 @@ final class TradeSession {
             for (Side side : List.of(a, b)) {
                 plugin.messages().send(side.player, s == Status.NOT_ENOUGH ? "trade.no-money" : "error");
             }
-            if (!a.player.isOnline() || !b.player.isOnline()) {
+            // Closing the menu does nothing while the money moves, so look whether someone did.
+            if (!watching(a) || !watching(b)) {
                 cancel(null);
                 return;
             }
@@ -207,6 +208,10 @@ final class TradeSession {
             side.player.playSound(side.player.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.8f, 1f);
         }
         trades.ended(this);
+    }
+
+    private static boolean watching(Side s) {
+        return s.player.isOnline() && s.player.getOpenInventory().getTopInventory().getHolder(false) == s.menu;
     }
 
     /**
@@ -271,18 +276,14 @@ final class TradeSession {
 
     /** Gives the item, or mails it when the player has left (dropping it where they were without mail). */
     private void deliver(Player player, ItemStack item) {
-        if (player.isOnline()) {
-            give(player, item);
-            return;
-        }
-        Market market = plugin.market();
-        if (market == null) {
+        Player now = Bukkit.getPlayer(player.getUniqueId());
+        if (plugin.market() != null) {
+            plugin.market().giveBack(player.getUniqueId(), item);
+        } else if (now != null && !now.isDead()) {
+            give(now, item);
+        } else {
             player.getWorld().dropItemNaturally(player.getLocation(), item.clone());
-            return;
         }
-        String encoded = Items.encode(item);
-        UUID id = player.getUniqueId();
-        plugin.accounts().async(() -> market.store().send(id, encoded, "trade"), () -> { });
     }
 
     private static void give(Player player, ItemStack item) {

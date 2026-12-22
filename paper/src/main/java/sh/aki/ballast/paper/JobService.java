@@ -7,8 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.logging.Level;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
@@ -27,12 +29,14 @@ import sh.aki.ballast.core.tuning.Tuner;
  */
 final class JobService {
 
-    enum JoinResult { JOINED, ALREADY, FULL }
+    enum JoinResult { JOINED, ALREADY, FULL, LOADING }
 
     private final BallastPlugin plugin;
     private final JobStore store;
     private final Payroll payroll = new Payroll();
     private final Map<UUID, Map<String, Membership>> members = new ConcurrentHashMap<>();
+    /** Payouts the database did not take; tried again with the next ones. */
+    private final Queue<Payout> unpaid = new ConcurrentLinkedQueue<>();
     private final JobFeedback feedback;
     private volatile JobsConfig config;
     private volatile int maxJobs;
@@ -93,6 +97,10 @@ final class JobService {
         members.put(player, new LinkedHashMap<>(store.load(player)));
     }
 
+    boolean loaded(UUID player) {
+        return members.containsKey(player);
+    }
+
     /** A player left: pays what they earned and forgets them. Main thread. */
     void unload(UUID player) {
         List<Payout> payouts = payroll.drain(player, this::membership);
@@ -146,7 +154,17 @@ final class JobService {
     }
 
     JoinResult join(Player player, Job job) {
-        Map<String, Membership> mine = members.computeIfAbsent(player.getUniqueId(), k -> new LinkedHashMap<>());
+        UUID id = player.getUniqueId();
+        Map<String, Membership> mine = members.get(id);
+        if (mine == null) {
+            // Joining now would save level 1 over the level they have.
+            plugin.accounts().async(() -> {
+                if (!loaded(id)) {
+                    load(id);
+                }
+            }, () -> { });
+            return JoinResult.LOADING;
+        }
         Membership m = mine.get(job.id());
         if (m != null && m.active()) {
             return JoinResult.ALREADY;
@@ -185,7 +203,9 @@ final class JobService {
 
     /** Pays everything now, waiting for it. For shutdown. */
     void flushNow() {
-        List<Payout> payouts = new ArrayList<>(payroll.drain(null, this::membership));
+        List<Payout> payouts = new ArrayList<>(unpaid);
+        unpaid.clear();
+        payouts.addAll(payroll.drain(null, this::membership));
         try {
             store.pay(payouts);
         } catch (SQLException e) {
@@ -194,13 +214,23 @@ final class JobService {
     }
 
     private void pay(List<Payout> payouts) {
-        if (payouts.isEmpty()) {
+        if (payouts.isEmpty() && unpaid.isEmpty()) {
             return;
         }
         Accounts accounts = plugin.accounts();
         accounts.async(() -> {
-            store.pay(payouts);
-            for (Payout p : payouts) {
+            List<Payout> all = new ArrayList<>();
+            for (Payout p = unpaid.poll(); p != null; p = unpaid.poll()) {
+                all.add(p);
+            }
+            all.addAll(payouts);
+            try {
+                store.pay(all);
+            } catch (SQLException e) {
+                unpaid.addAll(all);
+                throw e;
+            }
+            for (Payout p : all) {
                 if (p.money().amount() > 0) {
                     accounts.refresh(p.player());
                 }

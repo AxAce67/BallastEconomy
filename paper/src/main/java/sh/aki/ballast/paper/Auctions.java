@@ -174,7 +174,7 @@ final class Auctions {
     private ItemStack icon(Player player, Auction a, boolean own) {
         Messages m = plugin.messages();
         Accounts acc = plugin.accounts();
-        ItemStack icon = Items.decode(a.item());
+        ItemStack icon = Items.icon(a.item(), a.name());
         icon.editMeta(meta -> {
             List<Component> lore = new ArrayList<>();
             if (meta.lore() != null) {
@@ -204,6 +204,11 @@ final class Auctions {
     private void bidForm(Player player, Auction a) {
         Messages m = plugin.messages();
         Accounts acc = plugin.accounts();
+        ItemStack item = Items.decodeOrNull(a.item());
+        if (item == null) {
+            m.send(player, "market.unreadable");
+            return;
+        }
         long minimum = a.minimumBid(settings.minIncrease());
         List<Component> lines = new ArrayList<>();
         lines.add(a.bid() == null
@@ -212,7 +217,7 @@ final class Auctions {
                         Placeholder.unparsed("player", String.valueOf(a.bidderName()))));
         lines.add(m.get(player, "auction.bid.minimum", Placeholder.unparsed("price", acc.format(Money.of(minimum)))));
         lines.add(m.get(player, "auction.bid.hold"));
-        plugin.dialogs().form(player, m.get(player, "auction.bid.title"), Items.decode(a.item()), lines,
+        plugin.dialogs().form(player, m.get(player, "auction.bid.title"), item, lines,
                 List.of(DialogInput.text("bid", m.get(player, "auction.bid.amount")).initial(Long.toString(minimum))
                         .maxLength(15).build()),
                 m.get(player, "auction.bid.confirm"), m.get(player, "cancel"), r -> {
@@ -266,7 +271,7 @@ final class Auctions {
 
     private void cancel(Player player, Auction a) {
         Messages m = plugin.messages();
-        plugin.dialogs().confirm(player, m.get(player, "auction.cancel.title"), Items.decode(a.item()), List.of(),
+        plugin.dialogs().confirm(player, m.get(player, "auction.cancel.title"), Items.icon(a.item(), a.name()), List.of(),
                 m.get(player, "market.cancel.confirm"), m.get(player, "cancel"), () -> plugin.accounts().async(() -> {
                     if (store.cancel(a.id(), player.getUniqueId())) {
                         m.send(player, "market.cancel.done");

@@ -19,6 +19,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -26,6 +28,7 @@ import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityBreedEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityTameEvent;
 import org.bukkit.event.inventory.BrewEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
@@ -103,6 +106,22 @@ final class JobListener implements Listener {
             return;
         }
         jobs.earn(event.getPlayer(), ActionType.PLACE, key(block.getType()), 1);
+    }
+
+    /** Blocks gone without a player: what grows there later is not the block that was placed. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void onBurn(BlockBurnEvent event) {
+        placed.unmark(event.getBlock());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void onExplode(EntityExplodeEvent event) {
+        event.blockList().forEach(placed::unmark);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void onExplode(BlockExplodeEvent event) {
+        event.blockList().forEach(placed::unmark);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

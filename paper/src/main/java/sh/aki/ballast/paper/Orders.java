@@ -127,7 +127,7 @@ final class Orders {
         for (int i = 0; i < Math.min(PAGE, found.size()); i++) {
             BuyOrder o = found.get(i);
             boolean own = o.buyer().equals(player.getUniqueId());
-            ItemStack icon = Items.decode(o.item());
+            ItemStack icon = Items.icon(o.item(), o.name());
             icon.setAmount(Math.max(1, Math.min(o.remaining(), icon.getMaxStackSize())));
             icon.editMeta(meta -> {
                 List<Component> lore = new ArrayList<>();
@@ -193,7 +193,11 @@ final class Orders {
     private void fillForm(Player player, BuyOrder o) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
-        ItemStack item = Items.decode(o.item());
+        ItemStack item = Items.decodeOrNull(o.item());
+        if (item == null) {
+            m.send(player, "market.unreadable");
+            return;
+        }
         int have = Shops.count(player.getInventory(), item);
         int max = Math.min(have, o.remaining());
         if (max < 1) {
@@ -274,7 +278,7 @@ final class Orders {
     private void cancel(Player player, BuyOrder o) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
-        plugin.dialogs().confirm(player, m.get(player, "order.cancel.title"), Items.decode(o.item()),
+        plugin.dialogs().confirm(player, m.get(player, "order.cancel.title"), Items.icon(o.item(), o.name()),
                 List.of(m.get(player, "order.cancel.refund", Placeholder.unparsed("price",
                         a.format(Money.of(o.unit().amount() * o.remaining()))))),
                 m.get(player, "market.cancel.confirm"), m.get(player, "cancel"), () -> a.async(() -> {

@@ -99,7 +99,7 @@ final class ShopCommands {
                 Menu menu = new Menu(6, m.get(p, own ? "shop.list.mine" : "shop.list.found"));
                 for (int i = 0; i < Math.min(45, found.size()); i++) {
                     Shop s = found.get(i);
-                    ItemStack icon = Items.decode(s.item());
+                    ItemStack icon = Items.icon(s.item(), s.name());
                     icon.setAmount(Math.min(s.amount(), icon.getMaxStackSize()));
                     boolean here = s.server().equals(plugin.serverName());
                     icon.editMeta(meta -> {

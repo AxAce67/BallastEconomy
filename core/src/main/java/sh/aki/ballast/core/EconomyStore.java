@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 
@@ -25,6 +26,9 @@ import javax.sql.DataSource;
  * right away (Vault does).
  */
 public final class EconomyStore {
+
+    /** For work on many rows, where one that fails must not stop the rest. */
+    public static final Logger LOG = Logger.getLogger("BallastEconomy");
 
     static final int SCHEMA = 1;
     private static final Pattern PREFIX = Pattern.compile("[A-Za-z0-9_]{0,32}");

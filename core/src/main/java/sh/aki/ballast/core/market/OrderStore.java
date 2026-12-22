@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Level;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.Reason;
@@ -172,12 +173,16 @@ public final class OrderStore {
         }
         List<BuyOrder> expired = new ArrayList<>();
         for (long id : ids) {
-            BuyOrder done = store.transaction(tx -> {
-                BuyOrder o = find(tx.connection(), id);
-                return o != null && o.expires() <= store.now() && close(tx, o, "EXPIRED") ? o : null;
-            }, o -> o != null);
-            if (done != null) {
-                expired.add(done);
+            try {
+                BuyOrder done = store.transaction(tx -> {
+                    BuyOrder o = find(tx.connection(), id);
+                    return o != null && o.expires() <= store.now() && close(tx, o, "EXPIRED") ? o : null;
+                }, o -> o != null);
+                if (done != null) {
+                    expired.add(done);
+                }
+            } catch (SQLException | RuntimeException e) {
+                EconomyStore.LOG.log(Level.WARNING, "Could not end buy order " + id, e);
             }
         }
         return expired;

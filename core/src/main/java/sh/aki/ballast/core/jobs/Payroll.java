@@ -75,7 +75,7 @@ public final class Payroll {
             long whole = (long) Math.floor(p.money + 1e-6);
             Membership m = state.apply(k.player(), k.job());
             out.add(new Payout(k.player(), k.job(), Money.of(whole), p.points, p.minutes.size(),
-                    m == null ? 1 : m.level(), m == null ? 0 : m.xp()));
+                    m == null ? 0 : m.level(), m == null ? 0 : m.xp()));
             p.money = Math.max(0, p.money - whole);
             p.points = 0;
             p.minutes.clear();

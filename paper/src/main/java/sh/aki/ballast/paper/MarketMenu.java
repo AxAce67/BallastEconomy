@@ -49,7 +49,10 @@ final class MarketMenu {
             boolean own = l.seller().equals(player.getUniqueId());
             menu.set(i, listingIcon(player, l, own ? "market.click.cancel" : "market.click.buy"), click -> {
                 if (click.isShiftClick()) {
-                    new PriceMenu(plugin).open(player, Items.decode(l.item()), false);
+                    ItemStack item = Items.decodeOrNull(l.item());
+                    if (item != null) {
+                        new PriceMenu(plugin).open(player, item, false);
+                    }
                     return;
                 }
                 player.closeInventory();
@@ -141,7 +144,7 @@ final class MarketMenu {
                 Menu menu = new Menu(6, m.get(player, "mail.title"));
                 for (int i = 0; i < mail.size(); i++) {
                     Mail one = mail.get(i);
-                    ItemStack icon = Items.decode(one.item());
+                    ItemStack icon = Items.icon(one.item(), one.note());
                     icon.editMeta(meta -> {
                         List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
                         lore.add(Component.empty());
@@ -172,7 +175,7 @@ final class MarketMenu {
     private ItemStack listingIcon(Player player, Listing l, String clickKey) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
-        ItemStack icon = Items.decode(l.item());
+        ItemStack icon = Items.icon(l.item(), l.name());
         icon.editMeta(meta -> {
             List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
             lore.add(Component.empty());

@@ -2,7 +2,9 @@ package sh.aki.ballast.paper;
 
 import java.util.Base64;
 import java.util.Locale;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
@@ -18,6 +20,21 @@ final class Items {
 
     static ItemStack decode(String data) {
         return ItemStack.deserializeBytes(Base64.getDecoder().decode(data));
+    }
+
+    /** The item, or null when this server can't read it (made on a newer Minecraft, say). */
+    static ItemStack decodeOrNull(String data) {
+        try {
+            return decode(data);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The item to show in a menu: a barrier with its name when this server can't read it. */
+    static ItemStack icon(String data, String name) {
+        ItemStack item = decodeOrNull(data);
+        return item != null ? item : MarketMenu.button(Material.BARRIER, Component.text(String.valueOf(name)));
     }
 
     static String key(ItemStack item) {

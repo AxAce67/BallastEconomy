@@ -101,7 +101,9 @@ public final class JobStore {
                         paid++;
                     }
                 }
-                updateProgress(tx.connection(), p);
+                if (p.level() > 0) {
+                    updateProgress(tx.connection(), p);
+                }
                 long[] t = totals.computeIfAbsent(p.job(), k -> new long[3]);
                 t[0] += money;
                 t[1] += Math.round(p.points());

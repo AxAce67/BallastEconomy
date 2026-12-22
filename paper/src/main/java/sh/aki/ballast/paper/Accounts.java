@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -26,6 +27,8 @@ final class Accounts {
     private final Map<UUID, Money> online = new ConcurrentHashMap<>();
     private final ScheduledExecutorService worker;
     private volatile Currency currency;
+    /** Counts changes to the copies, to notice one made while a balance is being read. */
+    private long changes;
 
     Accounts(EconomyStore store, Currency currency, Logger log) {
         this.store = store;
@@ -66,14 +69,33 @@ final class Accounts {
         online.remove(id);
     }
 
-    void remember(UUID id, Money balance) {
+    synchronized void remember(UUID id, Money balance) {
+        changes++;
         online.computeIfPresent(id, (k, v) -> balance);
     }
 
-    /** Reads the balance again from the database. Blocks. */
-    void refresh(UUID id) throws SQLException {
-        if (online.containsKey(id)) {
-            store.account(id).ifPresent(a -> remember(id, a.balance()));
+    /**
+     * Reads the balance again from the database. Blocks. Only the copy here depends on it, so a failure is logged and
+     * never makes the work before it look failed.
+     */
+    void refresh(UUID id) {
+        try {
+            for (int i = 0; i < 5 && online.containsKey(id); i++) {
+                long before;
+                synchronized (this) {
+                    before = changes;
+                }
+                Optional<Account> a = store.account(id);
+                synchronized (this) {
+                    // A payment that finished while we were reading knows better: read again.
+                    if (changes == before) {
+                        a.ifPresent(x -> online.computeIfPresent(id, (k, v) -> x.balance()));
+                        return;
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            log.log(Level.WARNING, "Could not read a balance again", e);
         }
     }
 
@@ -90,14 +112,28 @@ final class Accounts {
 
     /** Runs database work off the main thread. Failures are logged; {@code onError} tells the player. */
     void async(SqlTask task, Runnable onError) {
-        worker.execute(() -> {
+        Runnable work = () -> {
             try {
                 task.run();
             } catch (Exception e) {
                 log.log(Level.SEVERE, "Database work failed", e);
                 onError.run();
             }
-        });
+        };
+        try {
+            worker.execute(work);
+        } catch (RejectedExecutionException e) {
+            // The server is stopping: what is left is done right here.
+            work.run();
+        }
+    }
+
+    /** Runs database work after everything already waiting, and waits for it. Not on the main thread. */
+    void inTurn(SqlTask task) throws Exception {
+        worker.submit(() -> {
+            task.run();
+            return null;
+        }).get(10, TimeUnit.SECONDS);
     }
 
     /** Database work every {@code millis} on the worker; failures are logged as "Could not {@code what}". */
@@ -126,7 +162,7 @@ final class Accounts {
     void close() {
         worker.shutdown();
         try {
-            worker.awaitTermination(5, TimeUnit.SECONDS);
+            worker.awaitTermination(10, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

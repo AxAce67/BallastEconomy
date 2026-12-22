@@ -6,9 +6,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
@@ -59,6 +61,8 @@ final class Quests {
     List<Quest> held(UUID player) {
         return held.getOrDefault(player, List.of());
     }
+    /** Finished and not yet paid. */
+    private final Queue<Quest> finished = new ConcurrentLinkedQueue<>();
     private final Set<UUID> dirty = ConcurrentHashMap.newKeySet();
 
     Quests(BallastPlugin plugin, JobService jobs, QuestStore store, Settings settings) {
@@ -144,7 +148,14 @@ final class Quests {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> greet(p), 40);
             }
         }
-        plugin.accounts().async(this::saveAll, () -> { });
+        plugin.accounts().async(() -> {
+            payFinished(true);
+            saveAll();
+        }, () -> { });
+    }
+
+    boolean loaded(UUID player) {
+        return held.containsKey(player);
     }
 
     void forget(UUID player) {
@@ -163,10 +174,12 @@ final class Quests {
         }
     }
 
+    /** Saves everything, finished quests included. */
     void saveAll() throws SQLException {
         for (UUID id : List.copyOf(dirty)) {
             save(id);
         }
+        payFinished(false);
     }
 
     // --- Counting (main thread) -----------------------------------------------------------------------------
@@ -188,7 +201,7 @@ final class Quests {
             int now = q.progress() + (int) Math.max(1, Math.round(count));
             if (now >= q.needed()) {
                 next.set(i, q.finished());
-                finish(p, q);
+                finish(q);
             } else {
                 next.set(i, q.withProgress(now));
                 if (now * 4 / q.needed() > q.progress() * 4 / q.needed()) {
@@ -204,20 +217,33 @@ final class Quests {
         }
     }
 
-    private void finish(Player p, Quest q) {
-        UUID id = p.getUniqueId();
-        plugin.accounts().async(() -> {
+    private void finish(Quest q) {
+        finished.add(q);
+        plugin.accounts().async(() -> payFinished(true), () -> { });
+    }
+
+    /** Pays finished quests. One the database did not take stays in the list and is tried again every minute. */
+    private void payFinished(boolean tell) throws SQLException {
+        for (Quest q : finished) {
             Status s = store.complete(q);
+            finished.remove(q);
             if (s == Status.OK) {
-                plugin.accounts().refresh(id);
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    plugin.messages().send(p, q.weekly() ? "quest.done-weekly" : "quest.done",
-                            Placeholder.component("what", describe(p, q)),
-                            Placeholder.unparsed("reward", plugin.accounts().format(q.reward())));
-                    p.playSound(Sound.sound(Key.key("entity.player.levelup"), Sound.Source.PLAYER, 0.8f, 1.2f));
-                });
+                plugin.accounts().refresh(q.player());
+                if (tell) {
+                    Bukkit.getScheduler().runTask(plugin, () -> done(q));
+                }
             }
-        }, () -> { });
+        }
+    }
+
+    private void done(Quest q) {
+        Player p = Bukkit.getPlayer(q.player());
+        if (p != null) {
+            plugin.messages().send(p, q.weekly() ? "quest.done-weekly" : "quest.done",
+                    Placeholder.component("what", describe(p, q)),
+                    Placeholder.unparsed("reward", plugin.accounts().format(q.reward())));
+            p.playSound(Sound.sound(Key.key("entity.player.levelup"), Sound.Source.PLAYER, 0.8f, 1.2f));
+        }
     }
 
     // --- Showing --------------------------------------------------------------------------------------------

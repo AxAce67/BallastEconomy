@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Level;
 import sh.aki.ballast.core.EconomyStore;
 import sh.aki.ballast.core.Money;
 import sh.aki.ballast.core.Reason;
@@ -159,33 +160,37 @@ public final class AuctionStore {
         }
         List<Auction> ended = new ArrayList<>();
         for (long id : ids) {
-            Auction done = store.transaction(tx -> {
-                Auction a = find(tx.connection(), id);
-                if (a == null || a.ends() > store.now()) {
-                    return null;
-                }
-                boolean sold = a.bidder() != null;
-                if (!close(tx.connection(), id, sold ? "SOLD" : "UNSOLD", sold ? a.bid().amount() : -1)) {
-                    return null;
-                }
-                String what = a.name() + " ×" + a.amount();
-                if (sold) {
-                    long fee = Money.cut(a.bid().amount(), salesFee);
-                    if (a.bid().amount() - fee > 0) {
-                        Status s = tx.deposit(a.seller(), Money.of(a.bid().amount() - fee), Reason.MARKET, what);
-                        if (s != Status.OK) {
-                            throw new SQLException("Could not pay the seller of auction " + id + ": " + s);
-                        }
+            try {
+                Auction done = store.transaction(tx -> {
+                    Auction a = find(tx.connection(), id);
+                    if (a == null || a.ends() > store.now()) {
+                        return null;
                     }
-                    market.addMail(tx.connection(), a.bidder(), a.item(), what);
-                } else {
-                    market.addMail(tx.connection(), a.seller(), a.item(), what);
+                    boolean sold = a.bidder() != null;
+                    if (!close(tx.connection(), id, sold ? "SOLD" : "UNSOLD", sold ? a.bid().amount() : -1)) {
+                        return null;
+                    }
+                    String what = a.name() + " ×" + a.amount();
+                    if (sold) {
+                        long fee = Money.cut(a.bid().amount(), salesFee);
+                        if (a.bid().amount() - fee > 0) {
+                            Status s = tx.deposit(a.seller(), Money.of(a.bid().amount() - fee), Reason.MARKET, what);
+                            if (s != Status.OK) {
+                                throw new SQLException("Could not pay the seller of auction " + id + ": " + s);
+                            }
+                        }
+                        market.addMail(tx.connection(), a.bidder(), a.item(), what);
+                    } else {
+                        market.addMail(tx.connection(), a.seller(), a.item(), what);
+                    }
+                    return new Auction(a.id(), a.seller(), a.sellerName(), a.item(), a.key(), a.name(), a.amount(),
+                            a.start(), a.bid(), a.bidder(), a.bidderName(), a.ends(), sold ? "SOLD" : "UNSOLD");
+                }, a -> a != null);
+                if (done != null) {
+                    ended.add(done);
                 }
-                return new Auction(a.id(), a.seller(), a.sellerName(), a.item(), a.key(), a.name(), a.amount(),
-                        a.start(), a.bid(), a.bidder(), a.bidderName(), a.ends(), sold ? "SOLD" : "UNSOLD");
-            }, a -> a != null);
-            if (done != null) {
-                ended.add(done);
+            } catch (SQLException | RuntimeException e) {
+                EconomyStore.LOG.log(Level.WARNING, "Could not end auction " + id, e);
             }
         }
         return ended;

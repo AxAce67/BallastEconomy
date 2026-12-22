@@ -56,6 +56,7 @@ final class JobsMenu {
                     switch (jobs.join(player, job)) {
                         case JOINED -> messages.send(player, "jobs.joined", job(player, job));
                         case ALREADY -> messages.send(player, "jobs.already", job(player, job));
+                        case LOADING -> messages.send(player, "jobs.loading");
                         case FULL -> messages.send(player, "jobs.full",
                                 Placeholder.unparsed("max", Integer.toString(jobs.maxJobs())));
                     }

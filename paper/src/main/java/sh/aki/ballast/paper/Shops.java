@@ -120,7 +120,8 @@ final class Shops {
                         m.send(player, "market.sell.bad-price");
                         return;
                     }
-                    create(player, chest, shown, amount == null ? 1 : Math.round(amount), price,
+                    create(player, chest, shown, amount == null ? 1
+                            : Math.clamp(Math.round(amount), 1, shown.getMaxStackSize()), price,
                             !"buy".equals(r.getText("mode")));
                 });
     }
@@ -222,8 +223,16 @@ final class Shops {
     private void offer(Player player, Block chest, Shop shop) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
-        ItemStack item = Items.decode(shop.item());
-        Inventory stock = ((Chest) chest.getState(false)).getInventory();
+        ItemStack item = Items.decodeOrNull(shop.item());
+        if (item == null || shop.amount() < 1) {
+            m.send(player, "market.unreadable");
+            return;
+        }
+        if (shopId(chest) != shop.id() || !(chest.getState(false) instanceof Chest c)) {
+            m.send(player, "shop.gone");
+            return;
+        }
+        Inventory stock = c.getInventory();
         int max = shop.selling()
                 ? Math.min(count(stock, item) / shop.amount(), room(player.getInventory(), item) / shop.amount())
                 : Math.min(count(player.getInventory(), item) / shop.amount(), room(stock, item) / shop.amount());
@@ -251,15 +260,26 @@ final class Shops {
                 });
     }
 
-    /** Items for a player who has left: to their mailbox, or dropped where they were if there is no market. */
-    private void toAbsent(UUID id, List<ItemStack> items, Location where) {
+    /** To the customer, wherever they are by now: their inventory, their mailbox, or the ground without a market. */
+    private void toCustomer(UUID id, List<ItemStack> items, Location where) {
         Market market = plugin.market();
-        for (ItemStack item : items) {
-            if (market != null) {
-                market.giveBack(id, item);
-            } else {
-                where.getWorld().dropItemNaturally(where, item);
-            }
+        Player now = Bukkit.getPlayer(id);
+        if (market != null) {
+            items.forEach(item -> market.giveBack(id, item));
+        } else if (now != null && !now.isDead()) {
+            put(now.getInventory(), items, now.getLocation());
+        } else {
+            items.forEach(item -> where.getWorld().dropItemNaturally(where, item));
+        }
+    }
+
+    /** Into the shop's chest as it is now, or to the ground there when it is gone. */
+    private void toChest(Block chest, List<ItemStack> items) {
+        Location where = chest.getLocation();
+        if (chest.getState(false) instanceof Chest c) {
+            put(c.getInventory(), items, where);
+        } else {
+            items.forEach(item -> where.getWorld().dropItemNaturally(where, item));
         }
     }
 
@@ -270,9 +290,13 @@ final class Shops {
             m.send(player, "shop.gone");
             return;
         }
-        ItemStack item = Items.decode(shop.item());
+        ItemStack item = Items.decodeOrNull(shop.item());
+        if (item == null || !(chest.getState(false) instanceof Chest c)) {
+            m.send(player, "shop.gone");
+            return;
+        }
         int total = shop.amount() * times;
-        Inventory stock = ((Chest) chest.getState(false)).getInventory();
+        Inventory stock = c.getInventory();
         Inventory from = shop.selling() ? stock : player.getInventory();
         Inventory to = shop.selling() ? player.getInventory() : stock;
         if (count(from, item) < total || room(to, item) < total) {
@@ -281,26 +305,30 @@ final class Shops {
         }
         List<ItemStack> moved = take(from, item, total);
         UUID id = player.getUniqueId();
+        Location where = player.getLocation();
+        Runnable undo = () -> {
+            if (shop.selling()) {
+                toChest(chest, moved);
+            } else {
+                toCustomer(id, moved, where);
+            }
+        };
         a.async(() -> {
             Status s = store.pay(shop, id, times, plugin.fee(settings.salesFee()));
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            plugin.onMain(() -> {
                 if (s != Status.OK) {
-                    if (!shop.selling() && !player.isOnline()) {
-                        toAbsent(id, moved, player.getLocation());
-                        return;
-                    }
-                    put(from, moved, chest.getLocation());
+                    undo.run();
                     m.send(player, switch (s) {
                         case NOT_ENOUGH -> shop.selling() ? "shop.no-money" : "shop.owner-no-money";
                         default -> "error";
                     });
                     return;
                 }
-                if (shop.selling() && !player.isOnline()) {
+                if (shop.selling()) {
                     // Paid, then left before the goods were handed over: they wait in the mailbox.
-                    toAbsent(id, moved, player.getLocation());
+                    toCustomer(id, moved, where);
                 } else {
-                    put(to, moved, shop.selling() ? player.getLocation() : chest.getLocation());
+                    toChest(chest, moved);
                 }
                 a.async(() -> {
                     a.refresh(id);
@@ -315,14 +343,15 @@ final class Shops {
                     m.send(owner, shop.selling() ? "shop.owner-sold" : "shop.owner-bought",
                             Placeholder.unparsed("item", what), Placeholder.unparsed("price", a.format(price)),
                             Placeholder.unparsed("player", player.getName()));
-                    if (shop.selling() && count(stock, item) < shop.amount()) {
+                    if (shop.selling() && chest.getState(false) instanceof Chest left
+                            && count(left.getInventory(), item) < shop.amount()) {
                         m.send(owner, "shop.owner-empty", Placeholder.unparsed("item", shop.name()));
                     }
                 }
                 refreshDisplay(chest, shop);
             });
-        }, () -> Bukkit.getScheduler().runTask(plugin, () -> {
-            put(from, moved, chest.getLocation());
+        }, () -> plugin.onMain(() -> {
+            undo.run();
             m.send(player, "error");
         }));
     }
@@ -336,8 +365,8 @@ final class Shops {
         PersistentDataContainer data = state.getPersistentDataContainer();
         Messages m = plugin.messages();
         String lang = m.language(Bukkit.getConsoleSender());
-        ItemStack item = Items.decode(shop.item());
-        int stock = shop.selling() ? count(state.getInventory(), item) / shop.amount()
+        ItemStack item = Items.icon(shop.item(), shop.name());
+        int stock = shop.amount() < 1 ? 0 : shop.selling() ? count(state.getInventory(), item) / shop.amount()
                 : room(state.getInventory(), item) / shop.amount();
         Component name = item.getItemMeta() != null && item.getItemMeta().hasDisplayName()
                 ? item.getItemMeta().displayName() : Component.translatable(item.getType());

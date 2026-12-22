@@ -123,6 +123,7 @@ Web ページは `127.0.0.1:8130` で待ち受けます。公開するときは�
 - Java 21 以降
 - なくても動くもの: Vault / VaultUnlocked（ほかのプラグインとお金をやりとりする）、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります
+- サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします（Velocity では `config.txt` で `enabled=false`）
 
 ## ビルド
 

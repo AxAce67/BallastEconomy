@@ -38,6 +38,7 @@ import sh.aki.ballast.core.shop.ShopStore;
 import sh.aki.ballast.core.tuning.Tuner;
 import sh.aki.ballast.core.tuning.TuningStore;
 import sh.aki.ballast.core.web.WebStore;
+import sh.aki.ballast.paper.bstats.Metrics;
 
 /** The plugin on each game server. */
 public final class BallastPlugin extends JavaPlugin {
@@ -140,6 +141,7 @@ public final class BallastPlugin extends JavaPlugin {
         }
         getLogger().info("Ballast Economy " + getPluginMeta().getVersion() + " is ready (server "
                 + settings.serverName() + ", " + settings.database().dialect().name().toLowerCase(Locale.ROOT) + ").");
+        new Metrics(this, 36200);
     }
 
     /** The market, buy orders, auctions and the price index. */

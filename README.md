@@ -123,6 +123,7 @@ Setup and how to check it: [docs/multi-server.md](docs/multi-server.md) (Japanes
 - Java 21 or newer
 - Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player
+- Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml` (on Velocity, `enabled=false` in `config.txt`)
 
 ## Building
 

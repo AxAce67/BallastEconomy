@@ -10,6 +10,7 @@ import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import org.slf4j.Logger;
+import sh.aki.ballast.velocity.bstats.Metrics;
 
 /**
  * The proxy side: passes quick signals between the game servers when Redis is not used. A server sends one over
@@ -25,9 +26,11 @@ public final class BallastVelocity {
 
     private final ProxyServer proxy;
     private final Logger logger;
+    private final Metrics.Factory metrics;
 
     @Inject
-    public BallastVelocity(ProxyServer proxy, Logger logger) {
+    public BallastVelocity(ProxyServer proxy, Logger logger, Metrics.Factory metrics) {
+        this.metrics = metrics;
         this.proxy = proxy;
         this.logger = logger;
     }
@@ -36,6 +39,7 @@ public final class BallastVelocity {
     public void onInitialize(ProxyInitializeEvent event) {
         proxy.getChannelRegistrar().register(SIGNAL);
         logger.info("Ballast Economy {} is ready: passing signals between servers.", BuildInfo.VERSION);
+        metrics.make(this, 36207);
     }
 
     @Subscribe

@@ -21,22 +21,22 @@
 
 ## できること
 
-- `/pay` で送金でき、`/baltop` でお金持ちのランキングが見られます。お金の増減はすべて記録に残ります
+- `/pay` で送金でき、`/baltop` で所持金のランキングを見られます。お金の増減はすべて記録に残ります
 - 採掘、農業、釣り、建築、醸造など 13 種類の仕事があり、遊ぶとお金がもらえます。レベルと、毎日・毎週の依頼もあります
 - アイテムは、取引所（`/ah`）、オークション、買い注文、チェストショップで売り買いできます。2 人で品物を出し合うトレード画面もあります
 - 土地は、金のシャベルで囲って買います。人に貸したり売ったりもでき、BlueMap の地図にも出ます
 - 報酬、土地の値段、手数料を、目標に近づくように毎日少しずつ動かせます。変えた記録が残り、元に戻せます
-- 所持金、取引所、土地をブラウザで見られます。`/web` のリンクから入るので、パスワードは要りません
+- 所持金、取引所、土地をブラウザで見られます。`/web` のリンクから入るので、パスワードは不要です
 - いくつものサーバーで、同じお金と土地を使えます
-- ほかの経済プラグインから、所持金を引き継げます
+- 他の経済プラグインから、所持金を引き継げます
 
-## はじめかた
+## はじめ方
 
-1. `BallastEconomy-Paper.jar` を `plugins/` に入れてサーバーを起動します。データベースの用意は要りません。
+1. `BallastEconomy-Paper.jar` を `plugins/` に入れてサーバーを起動します。データベースの用意は不要です。
 2. `plugins/BallastEconomy/config.yml` で、お金の単位と `balance.hourly-income`（レベル 1 の人が 1 時間働いて稼ぐ額）を決めます。
 3. `/ballast reload` と打つと反映します。
 
-ほかの経済プラグインを使っていたときは、`/ballast import <プラグイン>` で引き継ぐ内容を確かめ、最後に `confirm` を付けて実行します。
+他の経済プラグインを使っていたときは、`/ballast import <プラグイン>` で引き継ぐ内容を確かめ、最後に `confirm` を付けて実行します。
 
 ## コマンドと権限
 
@@ -44,26 +44,26 @@
 |---|---|---|
 | `/balance [プレイヤー]`（`/bal`、`/money`） | `ballast.balance`（`.others`） | 所持金 |
 | `/pay <プレイヤー> <金額>` | `ballast.pay` | 送金 |
-| `/baltop` | `ballast.top` | お金持ちランキング |
-| `/jobs`（`join`、`leave`、`quests`、`top`） | `ballast.jobs` | 仕事・レベル・依頼 |
+| `/baltop` | `ballast.top` | 所持金のランキング |
+| `/jobs`（`join`、`leave`、`quests`、`top`） | `ballast.jobs` | 仕事、レベル、依頼 |
 | `/ah`（`sell <値段> [個数]`、`price`、`mine`） | `ballast.market` | 取引所 |
 | `/auction`（`start <開始価格> [時間]`、`bid <番号> <金額>`、`mine`） | `ballast.market` | オークション |
 | `/orders`（`place <値段> <個数>`、`mine`） | `ballast.market` | 買い注文 |
 | `/mail` | `ballast.market` | 受け取りボックス |
 | `/shop`（`create <値段> [個数] [sell\|buy]`、`remove`、`list`、`find`） | `ballast.shop` | チェストショップ |
-| `/trade <プレイヤー>`（`accept`、`deny`） | `ballast.trade` | 対面トレード |
+| `/trade <プレイヤー>`（`accept`、`deny`） | `ballast.trade` | 2 人でのトレード |
 | `/land`（`claim`、`info`、`list`、`show`、`trust`、`ban`、`tax`、`sell`、`market`、`buy`、`plot`、`rent`、`abandon`） | `ballast.land` | 土地 |
 | `/web`（`logout`） | `ballast.web` | Web ページのログイン用リンク |
 | `/ballast give\|take\|set <プレイヤー> <金額>` | `ballast.admin` | 所持金を変える |
-| `/ballast history <プレイヤー>` | `ballast.admin` | 誰の履歴でも見る |
-| `/ballast tune`（`auto`、`fix`、`set`、`run`、`log`、`versions`、`rollback`、`money`） | `ballast.admin` | 経済を目標に保つ |
-| `/ballast boost <倍率> <分> [仕事]`、`/ballast boost stop` | `ballast.admin` | 報酬イベント |
+| `/ballast history <プレイヤー>` | `ballast.admin` | プレイヤーのお金の履歴を見る |
+| `/ballast tune`（`auto`、`fix`、`set`、`run`、`log`、`versions`、`rollback`、`money`） | `ballast.admin` | 報酬や値段を調整する |
+| `/ballast boost <倍率> <分> [仕事]`、`/ballast boost stop` | `ballast.admin` | 報酬を増やすイベント |
 | `/ballast import [プラグイン] [confirm]` | `ballast.admin` | 他の経済プラグインから所持金を取り込む |
-| `/ballast discord test`、`/ballast reload` | `ballast.admin` | |
-| `/land admin`、`/land collect`、`/land bypass` | `ballast.land.admin` | 運営の区域、税の即時徴収、保護の無視 |
+| `/ballast discord test`、`/ballast reload` | `ballast.admin` | Discord への通知を試す、設定を再読み込みする |
+| `/land admin`、`/land collect`、`/land bypass` | `ballast.land.admin` | 運営の土地を作る、税をすぐに集める、保護を無視する |
 
-プレイヤー向けの権限は全員に、`ballast.admin` と `ballast.land.admin` はオペレーターに与えられます。
-`ballast.death.keep` を持つプレイヤーは、死んでもお金を失いません（初期状態では誰も持っていません）。
+プレイヤー向けの権限は全員に、`ballast.admin` と `ballast.land.admin` は OP にあります。
+`ballast.death.keep` を持つプレイヤーは、死んでもお金を失いません（初期設定では誰にもありません）。
 
 ## 設定
 
@@ -71,57 +71,66 @@
 [jobs.yml](paper/src/main/resources/jobs.yml) です。メッセージを変えるときは、`plugins/BallastEconomy/lang/ja.properties`
 （または `en`）を作り、変えたいキーだけを書いてください。
 
-## 物価を保つしくみ
+## 物価を保つ仕組み
 
-報酬と値段は、目標から計算した値で始まります。Ballast は毎日、直近 14 日間について、それぞれの仕事が実際に
-1 時間あたりいくら払っているか、土地の値段が収入に対してどれくらいか、取引所の物価がどれだけ上がっているか（物価指数）を測ります。
-`/ballast tune` で、それぞれの値が目標からどれだけ離れているかを見られます。
+報酬と値段は、最初に決めた目標から計算します。そのあとは毎日、直近 14 日間の記録から次の 3 つを測ります。
 
-- 手動（初期設定）: 何も自動では変わりません。目標から 15% 以上離れると管理者に知らせます
-- `/ballast tune auto`: 決まりに従って、報酬・土地の値段・手数料を毎日少しずつ（最大 5%、`config.yml` の範囲内で）動かします。
-  物価が上がりすぎると手数料を上げ、出回るお金を減らします
-- `/ballast tune fix` で止め、今の値を保ちます。変更はすべて版として残り、`/ballast tune versions` と
-  `/ballast tune rollback <版>` で戻せます
+- それぞれの仕事で、実際に 1 時間にいくら稼げているか
+- 土地の値段が、収入に対して高すぎないか
+- 取引所の物価が、どれだけ上がっているか
+
+目標からどれだけ離れているかは、`/ballast tune` で見られます。
+
+初期設定では、自動では何も変えません。目標から 15% 以上離れると、管理者に知らせます。`/ballast tune auto` と打つと、報酬、土地の値段、
+手数料を毎日少しずつ動かします。1 日に動かすのは最大 5% で、`config.yml` に書いた範囲は超えません。物価が上がりすぎたときは、手数料を
+上げて、出回るお金を減らします。
+
+止めるときは `/ballast tune fix` です。値はそのまま残ります。変えた記録は `/ballast tune versions` で見られ、
+`/ballast tune rollback <版>` で戻せます。
 
 ## Web ページ
 
-`web.enabled` をオンにします。プレイヤーはゲームで `/web` を実行し、出てきたリンクを開くだけで、パスワードはありません。
-プレイヤーは所持金・履歴・取引所（購入、受け取りボックスからの出品、取り下げ）・土地・依頼を見られます。
-管理者は、調整の状況と物価指数を見たり、調整の方式を切り替えたり、元に戻したりもできます。
+設定の `web.enabled` をオンにすると使えます。プレイヤーは、ゲームで `/web` と打って、出てきたリンクを開くだけです。
 
-Web ページは `127.0.0.1:8130` で待ち受けます。公開するときは、HTTPS のリバースプロキシを前に置いてください:
-[docs/https.md](docs/https.md)
+ページでは、所持金とその履歴、土地、依頼を見られます。取引所での購入、出品、取り下げもできます。出品できるのは、受け取りボックスに
+あるアイテムです。管理者には、物価の状況と、調整の切り替えや取り消しも出ます。
+
+最初は、サーバーと同じパソコンからしか開けません（`127.0.0.1:8130`）。プレイヤーに公開するときは、HTTPS のリバースプロキシを前に置いて
+ください。手順は [docs/https.md](docs/https.md) にあります。
 
 ## 複数のサーバー
 
-すべてのサーバーで `storage` に同じ PostgreSQL（または MySQL）を設定し、それぞれに `server-name` を付け、
-`messaging` に Redis のホストを書きます（または、プロキシに `BallastEconomy-Velocity.jar` を入れます）。
-所持金・取引所・オークション・買い注文・受け取りボックス・仕事・土地が共有され、あるサーバーでの送金は約 50 ms で
-別のサーバーに届きます。手順と確かめ方: [docs/multi-server.md](docs/multi-server.md)
+所持金、取引所、オークション、買い注文、受け取りボックス、仕事、土地を、いくつものサーバーで共有できます。あるサーバーで送金すると、
+約 50 ミリ秒で他のサーバーに届きます。
 
-## ほかのプラグインとの連携
+1. すべてのサーバーの `storage` に、同じ PostgreSQL（または MySQL）を設定します。
+2. サーバーごとに、違う `server-name` を付けます。
+3. `messaging` に Redis のホストを書きます。Redis の代わりに、プロキシに `BallastEconomy-Velocity.jar` を入れてもかまいません。
 
-- Vault / VaultUnlocked: 他のプラグインが Ballast でお金を払ったり受け取ったりできます。記録には呼び出し元のプラグイン名が残ります
-- PlaceholderAPI: `%ballast_balance%`、`%ballast_rank%`、`%ballast_top_1_name%`、仕事のレベルなど。メモリの値から答えるので、
-  スコアボードに使っても負荷になりません。一覧: [docs/placeholders.md](docs/placeholders.md)
-- BlueMap: 土地を地図に表示します
-- Discord: 高額の送金や売買、オークション、土地の売買、報酬イベントを Webhook で投稿し、毎日の調整と物価の動きは
-  管理者向けの別の Webhook に投稿します。`/ballast discord test` で設定を確かめられます
+詳しい手順と確かめ方は [docs/multi-server.md](docs/multi-server.md) にあります。
 
-## お金とアイテムを守るしくみ
+## 他のプラグインとの連携
 
-- お金はデータベースに整数で保存し、増減はすべて記録と一緒にひとつのトランザクションで行います。2 台のサーバーが同時に
-  同じ残高を使おうとしても、両方が成功することはありません
-- 売りに出したアイテムは、売れるか戻るまでプラグインが預かります。持ち主がいないときは受け取りボックスに届くので、
-  なくなったり増えたりしません
-- 本物のサーバーで bot を使って試しています。上のコマンドすべてと、60 人が 2 台のサーバーで 1 分間に 17,745 回送金する
-  負荷試験を行い、お金の合計は 1 円も変わりませんでした
+- **Vault、VaultUnlocked**: 他のプラグインから、Ballast のお金を払ったり受け取ったりできます。どのプラグインが動かしたかも記録に残ります
+- **PlaceholderAPI**: 所持金（`%ballast_balance%`）、順位（`%ballast_rank%`）、仕事のレベルなどを出せます。スコアボードに使っても重くなりません。
+  一覧は [docs/placeholders.md](docs/placeholders.md) にあります
+- **BlueMap**: 土地を地図に表示します
+- **Discord**: 高額の送金や売買、オークション、土地の売買、報酬のイベントを知らせます。毎日の調整と物価の動きは、管理者用の別のチャンネルに
+  送れます
+
+## お金とアイテムを守る仕組み
+
+- お金の増減は、必ず記録と一緒にデータベースに書きます。2 台のサーバーが同時に同じお金を使おうとしても、片方しか成功しません
+- 売りに出したアイテムは、売れるか戻すまでプラグインが預かります。持ち主がいないときは受け取りボックスに届くので、なくなったり
+  増えたりしません
+- 本物のサーバーとボットで、上のコマンドをすべて試しています。60 人が 2 台のサーバーで 1 分間に 17,745 回送金する試験でも、お金の合計は
+  変わりませんでした
 
 ## 動作環境
 
 - Paper 1.21.8 以降、または Purpur などの派生版。Spigot と Folia では動きません
 - Java 21 以降
-- なくても動くもの: Vault / VaultUnlocked（ほかのプラグインとお金をやりとりする）、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
+- 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります
 - サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします（Velocity では `config.txt` で `enabled=false`）
 

@@ -4,7 +4,7 @@
 
 # Ballast Economy
 
-Economy, jobs, trading and land for Minecraft servers (Paper / Purpur), kept in balance on its own
+Money, jobs, trading and land in one plugin that keeps an eye on prices (Minecraft, Paper / Purpur)
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BallastEconomy/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BallastEconomy/actions/workflows/ci.yml) [![license](https://img.shields.io/github/license/AxAce67/BallastEconomy)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.8%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
@@ -13,38 +13,32 @@ Economy, jobs, trading and land for Minecraft servers (Paper / Purpur), kept in 
 
 </div>
 
-One plugin for a server's whole economy: money, jobs that pay for playing, a market, auctions, buy orders,
-chest shops, face-to-face trades and land to buy and rent out. You set a few targets (how much an hour of
-work should earn, what land should cost), and everything else is worked out from them. Ballast then
-measures what players really earn and how prices move, and tells you, or keeps it on target itself.
+Download: [CraftShelf](https://shelf.aki.sh/en/p/ballast-economy)
 
-- **Money**: `/pay`, `/baltop`, a full history of every change, and Vault for other plugins
-- **Jobs**: 13 jobs (mining, farming, fishing, building, brewing, …), levels, daily and weekly quests, and pay events
-- **Trading**: a market (`/ah`), auctions, buy orders, a mailbox for items, chest shops, and a two-player trade window
-- **Land**: claim with a golden shovel, roles and flags, weekly tax, selling land and renting out plots, shown on BlueMap
-- **Keeps itself balanced**: pay, land prices and fees can follow the targets a little each day; every change is logged and can be rolled back
-- **Web pages**: balance, history, market (buy, list, take down), land and quests for players; tuning and a price index for admins
-- **Several servers**: one economy over many servers with PostgreSQL or MySQL, and Redis or Velocity to pass news in tens of milliseconds
-- **More**: PlaceholderAPI, Discord notifications, money lost on death (optional), import from another economy plugin
-- English and Japanese, per player
+One plugin for money, jobs, trading and land.
 
-## Requirements
+You only set targets, such as how much an hour of work should earn. Job pay and land prices are worked out from them. After that, the plugin measures every day what players really earn and how prices move, and tells you when something drifts from its target. It can also correct things by itself.
 
-- Paper 1.21.8 or newer, or a fork such as Purpur. Tested with bots on 1.21.8 and 26.1.2, and started on 26.3 and 26.4. Spigot and Folia are not supported.
-- Java 21 or newer
-- Optional: Vault or VaultUnlocked, PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
+## Features
+
+- Send money with `/pay` and see the richest players with `/baltop`. Every change is recorded
+- Playing earns money in 13 jobs, such as mining, farming, fishing, building and brewing. There are levels, and daily and weekly quests
+- Buy and sell items on a market (`/ah`), in auctions, with buy orders or in chest shops. Two players can also swap items in a trade window
+- Mark out land with a golden shovel and buy it. You can rent it out or sell it, and BlueMap shows it on the map
+- Pay, land prices and fees can move a little towards your targets each day. Changes are recorded and can be undone
+- See your money, the market and your land in a browser. You get in with a link from `/web`, so there are no passwords
+- Several servers can share the same money and land
+- Balances can be brought over from another economy plugin
 
 ## Getting started
 
-1. Put `BallastEconomy-Paper.jar` in `plugins/` and start the server. Money is kept in SQLite; there is nothing to set up.
-2. In `plugins/BallastEconomy/config.yml`, set the currency and `balance.hourly-income` (what an hour of work at
-   level 1 should earn). Job pay, land prices, land tax and quest rewards follow from it.
-3. `/ballast reload`.
+1. Put `BallastEconomy-Paper.jar` in `plugins/` and start the server. You do not need to set up a database.
+2. In `plugins/BallastEconomy/config.yml`, set the currency and `balance.hourly-income` (what someone at level 1 earns in an hour of work).
+3. Run `/ballast reload`.
 
-If another economy plugin was in use, `/ballast import <plugin>` shows what would be brought over through Vault,
-and `/ballast import <plugin> confirm` brings it.
+If you used another economy plugin before, `/ballast import <plugin>` shows what would be brought over. Add `confirm` at the end to do it.
 
-## Commands
+## Commands and permissions
 
 | Command | Permission | |
 |---|---|---|
@@ -71,16 +65,22 @@ and `/ballast import <plugin> confirm` brings it.
 Every player permission is granted to everyone; `ballast.admin` and `ballast.land.admin` to operators.
 `ballast.death.keep` loses no money on death (nobody has it by default).
 
-## Keeping the economy balanced
+## Configuration
+
+Everything is in [config.yml](paper/src/main/resources/config.yml), with a comment on every setting, and jobs in
+[jobs.yml](paper/src/main/resources/jobs.yml). To change messages, create
+`plugins/BallastEconomy/lang/en.properties` (or `ja`) with only the keys you want to change.
+
+## Keeping prices steady
 
 Pay and prices start where the targets put them. Every day Ballast measures, over the last 14 days, what each job
 really pays per hour, how much land costs against income, and how fast prices on the market rise (a price index).
 `/ballast tune` shows how far each value is from its target.
 
-- **Manual (default)**: nothing changes on its own. Admins are told when something is more than 15% off.
-- **`/ballast tune auto`**: the rules move pay, land prices and fees a little each day, at most 5%, within the
+- Manual (default): nothing changes on its own. Admins are told when something is more than 15% off.
+- `/ballast tune auto`: the rules move pay, land prices and fees a little each day, at most 5%, within the
   limits in `config.yml`. Fees go up when prices rise too fast, which takes money out of the economy.
-- **`/ballast tune fix`** stops and keeps the current values. Every change is a version: `/ballast tune versions`
+- `/ballast tune fix` stops and keeps the current values. Every change is a version: `/ballast tune versions`
   and `/ballast tune rollback <version>`.
 
 ## Web pages
@@ -99,22 +99,16 @@ set a Redis host under `messaging` (or put `BallastEconomy-Velocity.jar` on the 
 auctions, orders, mail, jobs and land are shared; a payment on one server shows on another in about 50 ms.
 Setup and how to check it: [docs/multi-server.md](docs/multi-server.md) (Japanese).
 
-## Integrations
+## Working with other plugins
 
-- **Vault / VaultUnlocked**: other plugins pay and charge through Ballast; each change is recorded with the plugin's name
-- **PlaceholderAPI**: `%ballast_balance%`, `%ballast_rank%`, `%ballast_top_1_name%`, job levels and more, answered
+- Vault / VaultUnlocked: other plugins pay and charge through Ballast; each change is recorded with the plugin's name
+- PlaceholderAPI: `%ballast_balance%`, `%ballast_rank%`, `%ballast_top_1_name%`, job levels and more, answered
   from memory so scoreboards cost nothing. The list: [docs/placeholders.md](docs/placeholders.md) (Japanese)
-- **BlueMap**: land is drawn on the map
-- **Discord**: big payments and sales, auctions, land deals and pay events through a webhook; the daily tuning and
+- BlueMap: land is drawn on the map
+- Discord: big payments and sales, auctions, land deals and pay events through a webhook; the daily tuning and
   price moves to a second one for admins. `/ballast discord test` checks the setup.
 
-## Configuration
-
-Everything is in [config.yml](paper/src/main/resources/config.yml), with a comment on every setting, and jobs in
-[jobs.yml](paper/src/main/resources/jobs.yml). To change messages, create
-`plugins/BallastEconomy/lang/en.properties` (or `ja`) with only the keys you want to change.
-
-## How it stays safe
+## How money and items stay safe
 
 - Money is whole numbers in the database, and every change is one transaction with its record. Two servers
   spending the same balance at the same time cannot both succeed.
@@ -122,6 +116,13 @@ Everything is in [config.yml](paper/src/main/resources/config.yml), with a comme
   is away, so nothing is lost or duplicated.
 - Tested with bots on real servers: every command above, and a load test of 60 players making 17,745 payments
   across two servers in a minute, with the total money unchanged to the last coin.
+
+## Requirements
+
+- Paper 1.21.8 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
+- Java 21 or newer
+- Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
+- Messages are in English and Japanese, for each player
 
 ## Building
 

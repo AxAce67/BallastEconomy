@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are documented here. Versions follow
+[Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+## 0.1.1 - 2026-12-23
+
+- Sends anonymous usage statistics to bStats; turn it off in `plugins/bStats/config.yml` (on Velocity, `config.txt`)
+- Fixed: reconnecting while still online could put jobs back to level 1; jobs now load again if loading failed
+- Fixed: items that were bought or claimed could be lost when the server stopped at that moment
+- Fixed: job pay and quest rewards were lost when the database did not take them; they are tried again
+- Fixed: items this server can't read were lost from the mailbox, or kept the market from opening
+- Fixed: giving up land that had just been sold could leave it unprotected
+- Fixed: chest shops worked on the chest as it was before the payment
+- Fixed: one broken auction, order, listing or land tax stopped all the others
+- Fixed: a trade whose payment failed stayed open after someone had closed it
+
+## 0.1.0 - 2026-12-10
+
+First version.

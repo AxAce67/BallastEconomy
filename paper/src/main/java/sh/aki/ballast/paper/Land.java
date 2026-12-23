@@ -2,6 +2,7 @@ package sh.aki.ballast.paper;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,6 +59,10 @@ final class Land {
     }
 
     static final long DAY = 86_400_000L;
+    /** Blocks nobody should be put on or in. */
+    private static final Set<Material> HARMFUL = Set.of(Material.FIRE, Material.SOUL_FIRE, Material.CAMPFIRE,
+            Material.SOUL_CAMPFIRE, Material.MAGMA_BLOCK, Material.CACTUS, Material.SWEET_BERRY_BUSH,
+            Material.WITHER_ROSE, Material.POWDER_SNOW, Material.NETHER_PORTAL, Material.END_PORTAL);
     private static final Particle.DustOptions MINE = new Particle.DustOptions(Color.fromRGB(0x3ccf4e), 1.2f);
     private static final Particle.DustOptions OTHERS = new Particle.DustOptions(Color.fromRGB(0xe04646), 1.2f);
     private static final Particle.DustOptions SERVER = new Particle.DustOptions(Color.fromRGB(0xf0c419), 1.2f);
@@ -194,6 +199,11 @@ final class Land {
         return c.manages(p.getUniqueId()) || bypass.contains(p.getUniqueId());
     }
 
+    /** The owner, or an admin on server land: who may do what costs or gives back the owner's money. */
+    boolean owns(Player p, Claim c) {
+        return c.serverRun() ? manages(p, c) : p.getUniqueId().equals(c.owner());
+    }
+
     boolean toggleBypass(Player p) {
         if (!bypass.remove(p.getUniqueId())) {
             bypass.add(p.getUniqueId());
@@ -264,13 +274,13 @@ final class Land {
         if (s.resizing >= 0 && !first) {
             Claim c = index.get(s.resizing);
             s.resizing = -1;
-            if (c != null) {
+            if (c != null && owns(p, c)) {
                 resize(p, c, Box.of(s.world, s.fixed[0], s.fixed[1], here[0], here[1]));
             }
             return;
         }
         Claim c = at(b);
-        if (tool && !first && c != null && manages(p, c) && corner(c.box(), here) != null) {
+        if (tool && !first && c != null && owns(p, c) && corner(c.box(), here) != null) {
             s.resizing = c.id();
             s.fixed = opposite(c.box(), here);
             m.send(p, "land.resize.started");
@@ -423,11 +433,8 @@ final class Land {
         if (!to.world().equals(c.box().world()) || !check(p, to, c)) {
             return;
         }
-        for (Plot plot : plots(c.id())) {
-            if (!plot.within(to)) {
-                m.send(p, "plot.in-the-way", Placeholder.unparsed("plot", plot.name()));
-                return;
-            }
+        if (!plotsFit(p, c, to)) {
+            return;
         }
         long diff = c.serverRun() ? 0 : price(to.area()) - price(c.box().area());
         long charge = Math.max(0, diff);
@@ -439,59 +446,96 @@ final class Land {
                 m.get(p, charge > 0 ? "land.resize.pay" : "land.resize.back", Placeholder.unparsed("price",
                         plugin.accounts().format(Money.of(charge > 0 ? charge : refund)))));
         plugin.dialogs().confirm(p, m.get(p, "land.resize.title"), null, lines, m.get(p, "land.resize.confirm"),
-                m.get(p, "cancel"), () -> plugin.accounts().async(() -> {
-                    LandStore.Result r = store.resize(c, to, charge, refund, settings.gap());
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        switch (r.status()) {
-                            case OK -> {
-                                index.put(r.claim());
-                                showing.put(p.getUniqueId(), System.currentTimeMillis() + 10_000);
-                                refreshBalance(c.owner());
-                                m.send(p, "land.resized");
-                            }
-                            case NOT_ENOUGH -> m.send(p, "land.no-money");
-                            case INVALID -> m.send(p, "land.in-the-way", Placeholder.unparsed("land",
-                                    title(p, r.claim())), Placeholder.unparsed("gap",
-                                            Integer.toString(settings.gap())));
-                            default -> m.send(p, "land.changed");
-                        }
-                    });
-                }, () -> m.send(p, "error")));
+                m.get(p, "cancel"), () -> {
+                    if (plotsFit(p, c, to)) {
+                        plugin.accounts().async(() -> {
+                            LandStore.Result r = store.resize(c, to, charge, refund, settings.gap());
+                            Bukkit.getScheduler().runTask(plugin, () -> resized(p, c, r));
+                        }, () -> m.send(p, "error"));
+                    }
+                });
+    }
+
+    /** Whether every plot stays on the land when its edges move to {@code to}; says which one doesn't. */
+    private boolean plotsFit(Player p, Claim c, Box to) {
+        for (Plot plot : plots(c.id())) {
+            if (!plot.within(to)) {
+                plugin.messages().send(p, "plot.in-the-way", Placeholder.unparsed("plot", plot.name()));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void resized(Player p, Claim c, LandStore.Result r) {
+        Messages m = plugin.messages();
+        switch (r.status()) {
+            case OK -> {
+                // Only the edges: roles and settings may have changed while the dialog was open.
+                Claim now = index.get(c.id());
+                index.put(now == null ? r.claim() : now.withBox(r.claim().box()));
+                showing.put(p.getUniqueId(), System.currentTimeMillis() + 10_000);
+                refreshBalance(c.owner());
+                m.send(p, "land.resized");
+            }
+            case NOT_ENOUGH -> m.send(p, "land.no-money");
+            case INVALID -> m.send(p, "land.in-the-way", Placeholder.unparsed("land", title(p, r.claim())),
+                    Placeholder.unparsed("gap", Integer.toString(settings.gap())));
+            default -> m.send(p, "land.changed");
+        }
     }
 
     void abandon(Player p, Claim c) {
         Messages m = plugin.messages();
-        long now = System.currentTimeMillis();
-        for (Plot plot : plots(c.id())) {
-            if (plot.rented(now)) {
-                m.send(p, "plot.still-rented", Placeholder.unparsed("plot", plot.name()));
-                return;
-            }
+        if (rentedOut(p, c)) {
+            return;
         }
         long refund = c.serverRun() ? 0 : (long) Math.floor(price(c.box().area())
                 * settings.refund());
         plugin.dialogs().confirm(p, m.get(p, "land.abandon.title"), null, List.of(
                 m.get(p, "land.abandon.back", Placeholder.unparsed("price", plugin.accounts().format(Money.of(refund)))),
                 m.get(p, "land.abandon.warn")), m.get(p, "land.abandon.confirm"), m.get(p, "cancel"),
-                () -> plugin.accounts().async(() -> {
-                    boolean done = store.delete(c, refund);
-                    Claim left = done ? null : store.get(c.id());
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (left != null) {
-                            // Changed meanwhile (sold, say): it is still someone's, and stays protected.
-                            index.put(left);
-                        } else {
-                            index.remove(c.id());
-                            plots.remove(c.id());
-                        }
-                        if (done) {
-                            refreshBalance(c.owner());
-                            m.send(p, "land.abandoned");
-                        } else {
-                            m.send(p, "land.changed");
-                        }
-                    });
-                }, () -> m.send(p, "error")));
+                () -> {
+                    // Someone may have rented a plot while the question was open.
+                    if (!rentedOut(p, c)) {
+                        giveUp(p, c, refund);
+                    }
+                });
+    }
+
+    /** Whether a plot of the land is rented; says which one. */
+    private boolean rentedOut(Player p, Claim c) {
+        long now = System.currentTimeMillis();
+        for (Plot plot : plots(c.id())) {
+            if (plot.rented(now)) {
+                plugin.messages().send(p, "plot.still-rented", Placeholder.unparsed("plot", plot.name()));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void giveUp(Player p, Claim c, long refund) {
+        Messages m = plugin.messages();
+        plugin.accounts().async(() -> {
+            boolean done = store.giveUp(c, refund);
+            Claim left = done ? null : store.get(c.id());
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (left != null) {
+                    // Changed meanwhile (sold, say): it is still someone's, and stays protected.
+                    index.put(left);
+                } else {
+                    index.remove(c.id());
+                    plots.remove(c.id());
+                }
+                if (done) {
+                    refreshBalance(c.owner());
+                    m.send(p, "land.abandoned");
+                } else {
+                    m.send(p, "land.changed");
+                }
+            });
+        }, () -> m.send(p, "error"));
     }
 
     // --- Settings and people ---------------------------------------------------------------------------------
@@ -518,7 +562,10 @@ final class Land {
         }
     }
 
-    /** Moves a player to just outside the land, on the side nearest to them. */
+    /**
+     * Moves a player to just outside the land, on the side nearest to them where there is ground to stand on, or
+     * to the world's spawn when no side has any.
+     */
     void putOutside(Player p, Claim c) {
         Location l = p.getLocation();
         Box b = c.box();
@@ -528,19 +575,42 @@ final class Land {
         int east = b.maxX() - x;
         int north = z - b.minZ();
         int south = b.maxZ() - z;
-        int least = Math.min(Math.min(west, east), Math.min(north, south));
-        if (least == west) {
-            x = b.minX() - 1;
-        } else if (least == east) {
-            x = b.maxX() + 1;
-        } else if (least == north) {
-            z = b.minZ() - 1;
-        } else {
-            z = b.maxZ() + 1;
-        }
+        List<int[]> sides = new ArrayList<>(List.of(new int[] {west, b.minX() - 1, z}, new int[] {east, b.maxX() + 1, z},
+                new int[] {north, x, b.minZ() - 1}, new int[] {south, x, b.maxZ() + 1}));
+        sides.sort(Comparator.comparingInt(s -> s[0]));
         World w = l.getWorld();
-        Location out = new Location(w, x + 0.5, w.getHighestBlockYAt(x, z) + 1, z + 0.5, l.getYaw(), l.getPitch());
-        p.teleportAsync(out);
+        for (int[] s : sides) {
+            Integer y = standing(w, s[1], s[2], l.getBlockY());
+            if (y != null && can(p, w.getName(), s[1], y, s[2], Flag.ENTER)) {
+                p.teleportAsync(new Location(w, s[1] + 0.5, y, s[2] + 0.5, l.getYaw(), l.getPitch()));
+                return;
+            }
+        }
+        p.teleportAsync(w.getSpawnLocation().add(0.5, 0, 0.5));
+    }
+
+    /** The height nearest to {@code from} where a player can stand in this column, or null. Never on the Nether's roof. */
+    private static Integer standing(World w, int x, int z, int from) {
+        int bottom = w.getMinHeight();
+        int top = w.getEnvironment() == World.Environment.NETHER ? w.getMinHeight() + w.getLogicalHeight() - 2
+                : w.getMaxHeight();
+        for (int d = 0; d <= top - bottom; d++) {
+            for (int y : new int[] {from + d, from - d}) {
+                if (y > bottom && y < top && safe(w, x, y, z)) {
+                    return y;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean safe(World w, int x, int y, int z) {
+        Block feet = w.getBlockAt(x, y, z);
+        Block head = w.getBlockAt(x, y + 1, z);
+        Material ground = w.getBlockAt(x, y - 1, z).getType();
+        return feet.isPassable() && !feet.isLiquid() && !HARMFUL.contains(feet.getType())
+                && head.isPassable() && !head.isLiquid()
+                && (ground.isSolid() || ground == Material.WATER) && !HARMFUL.contains(ground);
     }
 
     // --- Tax -------------------------------------------------------------------------------------------------
@@ -551,7 +621,8 @@ final class Land {
         plugin.accounts().async(() -> {
             long tax = dailyTax(c, store.count(c.owner())) * days;
             Claim fresh = store.get(c.id());
-            if (fresh == null) {
+            // The tax comes from the owner's money, and the land may have been sold since the form opened.
+            if (fresh == null || !p.getUniqueId().equals(fresh.owner())) {
                 m.send(p, "land.changed");
                 return;
             }

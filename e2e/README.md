@@ -21,11 +21,13 @@ Then, from this folder after `npm install`:
     node signals.mjs /path/to/a/cmds /path/to/b/cmds [velocity port]
     node map.mjs /path/to/cmds [http://127.0.0.1:8100]   # with BlueMap installed
     node land-more.mjs /path/to/cmds
+    node land-late.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db   # flat world
     ./land-tax.sh /path/to/economy.db /path/to/cmds '<restart command>'   # right after land-more
     node web-links.mjs /path/to/cmds   # with web.enabled, prints sign-in links
-    ./web.sh http://127.0.0.1:8130 <Alice's link> <Bob's link>
+    ./web.sh http://localhost:8130 <Alice's link> <Bob's link>
     node web-market.mjs /path/to/cmds   # with web.enabled and death.lose: 0.1
-    ./web-market.sh http://127.0.0.1:8130 <Alice's link> <Bob's link>
+    ./web-market.sh http://localhost:8130 <Alice's link> <Bob's link>
+    ./web-race.sh http://localhost:8130 <Alice's link> <Bob's link>   # after web-market.mjs on a fresh server
     node load.mjs /path/to/server-a /path/to/server-b 30 120   # two servers on PostgreSQL; ms between payments optional
     node placeholders.mjs /path/to/cmds /path/to/out.log   # with PlaceholderAPI installed
     node discord.mjs /path/to/cmds /path/to/posts.jsonl   # against a stand-in webhook on 127.0.0.1

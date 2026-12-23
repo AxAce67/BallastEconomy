@@ -48,7 +48,10 @@ final class LandDeals {
             return;
         }
         plugin.accounts().async(() -> {
-            trade().offer(c.id(), Money.of(price));
+            if (!trade().offer(c.id(), p.getUniqueId(), Money.of(price))) {
+                m().send(p, "land.changed");
+                return;
+            }
             m().send(p, "land.sale.offered", Placeholder.unparsed("price", money(price)),
                     Placeholder.unparsed("fee", money((long) Math.floor(price * plugin.fee(land.settings().saleFee())))));
         }, () -> m().send(p, "error"));
@@ -192,9 +195,9 @@ final class LandDeals {
             return;
         }
         plugin.accounts().async(() -> {
-            trade().deletePlot(plot.id());
+            boolean gone = trade().deletePlot(plot.id());
             land.reloadPlots();
-            m().send(p, "plot.deleted", Placeholder.unparsed("plot", plot.name()));
+            m().send(p, gone ? "plot.deleted" : "plot.still-rented", Placeholder.unparsed("plot", plot.name()));
         }, () -> m().send(p, "error"));
     }
 

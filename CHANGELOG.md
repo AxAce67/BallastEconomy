@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Fixed: after selling land, a menu that was still open could change the buyer's settings, and a tax form pay tax with the buyer's money
+- Fixed: giving up land while someone rented a plot of it at the same moment removed the plot they had paid for
+- Fixed: managers could make land bigger or smaller with the owner's money; now only the owner can
+- Fixed: players put outside land could land in the void or on the Nether's roof
+- Fixed: changes to roles were undone on this server until a restart when land was resized meanwhile
+
 ## 0.1.4 - 2026-12-23
 
 - Fixed: sand, red sand and gravel placed in the air paid the digger job again after they fell

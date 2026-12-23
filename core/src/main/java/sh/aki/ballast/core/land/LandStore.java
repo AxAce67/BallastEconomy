@@ -222,10 +222,28 @@ public final class LandStore {
         return claim.owner() == null ? "owner IS NULL" : "owner = ?";
     }
 
+    /**
+     * As {@link #delete}, when the owner asks for it: false also when the land's edges moved since the refund was
+     * worked out, or someone rents a plot of it.
+     */
+    public boolean giveUp(Claim claim, long refund) throws SQLException {
+        return delete(claim, refund, true);
+    }
+
     /** Gives up land, giving back {@code refund}. False when it was already gone or has changed hands. */
     public boolean delete(Claim claim, long refund) throws SQLException {
+        return delete(claim, refund, false);
+    }
+
+    private boolean delete(Claim claim, long refund, boolean asSeen) throws SQLException {
         return store.transaction(tx -> {
             lock(tx.connection());
+            if (asSeen) {
+                Claim now = get(tx.connection(), claim.id());
+                if (now == null || !now.box().equals(claim.box()) || rented(tx.connection(), claim.id())) {
+                    return false;
+                }
+            }
             try (PreparedStatement ps = tx.connection().prepareStatement(
                     "DELETE FROM " + claims + " WHERE id = ? AND " + ownerIs(claim))) {
                 ps.setLong(1, claim.id());
@@ -251,6 +269,18 @@ public final class LandStore {
             }
             return true;
         }, ok -> ok);
+    }
+
+    private boolean rented(Connection c, long claimId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM " + store.table("plots")
+                + " WHERE claim_id = ? AND tenant IS NOT NULL AND paid_until > ?")) {
+            ps.setLong(1, claimId);
+            ps.setLong(2, store.now());
+            try (ResultSet r = ps.executeQuery()) {
+                r.next();
+                return r.getInt(1) > 0;
+            }
+        }
     }
 
     /** Saves the name, flags and options. */

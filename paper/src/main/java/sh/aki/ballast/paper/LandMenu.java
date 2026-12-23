@@ -101,7 +101,7 @@ final class LandMenu {
                 menu.set(slot, toggle(p, FLAG_ICONS.get(f), m.get(p, "land.flag." + key(f)),
                         m.get(p, "land.flag." + key(f) + ".hint"), on, manage), manage ? e -> {
                             Claim now = land.get(c.id());
-                            if (now != null) {
+                            if (still(p, now)) {
                                 land.update(now.withFlag(r, f, !now.flags().get(r).contains(f)));
                                 open(p, now);
                             }
@@ -116,7 +116,7 @@ final class LandMenu {
             menu.set(28 + i, toggle(p, OPTION_ICONS.get(o), m.get(p, "land.option." + key(o)),
                     m.get(p, "land.option." + key(o) + ".hint"), c.has(o), manage), manage ? e -> {
                         Claim now = land.get(c.id());
-                        if (now != null) {
+                        if (still(p, now)) {
                             land.update(now.withOption(o, !now.has(o)));
                             open(p, now);
                         }
@@ -145,6 +145,16 @@ final class LandMenu {
             });
         }
         p.openInventory(menu.getInventory());
+    }
+
+    /** Whether the player may still change this land: it can be sold, or their role taken, while a menu is open. */
+    private boolean still(Player p, Claim now) {
+        if (now != null && land.manages(p, now)) {
+            return true;
+        }
+        p.closeInventory();
+        m().send(p, now == null ? "land.changed" : "land.not-yours");
+        return false;
     }
 
     private ItemStack toggle(Player p, Material icon, Component name, Component hint, boolean on, boolean manage) {

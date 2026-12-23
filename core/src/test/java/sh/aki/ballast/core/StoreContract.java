@@ -548,7 +548,7 @@ abstract class StoreContract {
         store.open(alice, "Alice", START);
         store.open(bob, "Bob", START);
         var home = lands.create(land(alice, 0, 0, 19, 19), 0, 3).claim();
-        trade.offer(home.id(), Money.of(500));
+        assertTrue(trade.offer(home.id(), alice, Money.of(500)));
         // Shrunk after the buyer looked: the buyer doesn't pay for the smaller land.
         var small = lands.resize(home, Box.of("w", 0, 0, 9, 9), 0, 0, 3);
         assertEquals(Status.OK, small.status());
@@ -561,6 +561,28 @@ abstract class StoreContract {
                 0, 100, 3).status());
         assertEquals(Money.of(1500), store.account(alice).orElseThrow().balance());
         assertEquals(bob, lands.get(home.id()).owner());
+    }
+
+    @Test
+    void rentedOrResizedLandIsNotGivenUp() throws Exception {
+        var lands = new LandStore(store);
+        lands.migrate();
+        var trade = new LandTrade(store, lands);
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        var home = lands.create(land(alice, 0, 0, 19, 19), 0, 3).claim();
+        var plot = trade.createPlot(Plot.of(home.id(), "Room", "w", 1, 64, 1, 3, 70, 3, Money.of(50)));
+        long now = store.now();
+        assertEquals(Status.OK, trade.rent(plot, bob, 1, now));
+        assertTrue(!lands.giveUp(home, 100));
+        assertTrue(!trade.deletePlot(plot.id()));
+        assertTrue(trade.vacate(trade.plot(plot.id())));
+        assertTrue(trade.deletePlot(plot.id()));
+        // Made smaller for a refund first: the refund for the bigger land is not paid too.
+        var small = lands.resize(home, Box.of("w", 0, 0, 9, 9), 0, 0, 3).claim();
+        assertTrue(!lands.giveUp(home, 100));
+        assertTrue(lands.giveUp(small, 50));
+        assertEquals(Money.of(1100), store.account(alice).orElseThrow().balance());
     }
 
     @Test
@@ -604,7 +626,7 @@ abstract class StoreContract {
         assertEquals(Status.OK, trade.rent(trade.plot(plot.id()), carolId(), 1, 1000 + 10 * day));
 
         // Selling: only at the price on offer, never your own, and roles go with the old owner.
-        trade.offer(home.id(), Money.of(300));
+        assertTrue(trade.offer(home.id(), alice, Money.of(300)));
         assertEquals(1, trade.forSale(10).size());
         assertEquals(Money.of(300), trade.price(home.id()));
         assertEquals(Status.INVALID, trade.buy(home, alice, Money.of(300), 0.1, 5));
@@ -627,7 +649,8 @@ abstract class StoreContract {
         assertEquals(bobNow + 50, store.account(bob).orElseThrow().balance().amount());
 
         // Giving land up takes its plots and offer with it.
-        trade.offer(home.id(), Money.of(1));
+        assertTrue(!trade.offer(home.id(), alice, Money.of(1)));
+        assertTrue(trade.offer(home.id(), bob, Money.of(1)));
         assertTrue(lands.delete(bought, 0));
         assertEquals(null, trade.plot(plot.id()));
         assertEquals(0, trade.forSale(10).size());

@@ -41,8 +41,12 @@ public final class LandTrade {
 
     // --- Selling land ---------------------------------------------------------------------------------------
 
-    public void offer(long claimId, Money price) throws SQLException {
-        store.transaction(tx -> {
+    /** Puts land up for sale. False when it isn't {@code owner}'s (any more). */
+    public boolean offer(long claimId, UUID owner, Money price) throws SQLException {
+        return store.transaction(tx -> {
+            if (!owner.equals(ownerOf(tx.connection(), claimId))) {
+                return false;
+            }
             try (PreparedStatement ps = tx.connection().prepareStatement("DELETE FROM " + sales
                     + " WHERE claim_id = ?")) {
                 ps.setLong(1, claimId);
@@ -186,13 +190,16 @@ public final class LandTrade {
         }, p -> true);
     }
 
-    public void deletePlot(long id) throws SQLException {
-        store.transaction(tx -> {
-            try (PreparedStatement ps = tx.connection().prepareStatement("DELETE FROM " + plots + " WHERE id = ?")) {
+    /** Removes a plot nobody rents. False when someone does. */
+    public boolean deletePlot(long id) throws SQLException {
+        return store.transaction(tx -> {
+            try (PreparedStatement ps = tx.connection().prepareStatement("DELETE FROM " + plots
+                    + " WHERE id = ? AND (tenant IS NULL OR paid_until <= ?)")) {
                 ps.setLong(1, id);
-                return ps.executeUpdate();
+                ps.setLong(2, store.now());
+                return ps.executeUpdate() == 1;
             }
-        }, n -> true);
+        }, ok -> ok);
     }
 
     /** Plots on a server's land. */

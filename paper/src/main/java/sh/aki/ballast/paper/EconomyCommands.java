@@ -255,7 +255,7 @@ final class EconomyCommands {
                             .orElse(otherId.toString());
                     other = messages().get(sender, in ? "from" : "to", Placeholder.unparsed("name", otherName));
                 } else if (e.note() != null) {
-                    other = Component.text("(" + e.note() + ")");
+                    other = Component.text("(").append(Items.shownNote(e.note())).append(Component.text(")"));
                 }
                 messages().send(sender, in ? "history.in" : "history.out",
                         Placeholder.unparsed("time", TIME.format(Instant.ofEpochMilli(e.at()))),

@@ -201,7 +201,7 @@ final class Orders {
         int have = Shops.count(player.getInventory(), item);
         int max = Math.min(have, o.remaining());
         if (max < 1) {
-            m.send(player, "order.fill.none", Placeholder.unparsed("item", o.name()));
+            m.send(player, "order.fill.none", Placeholder.component("item", Items.shown(item)));
             return;
         }
         double fee = plugin.market().salesFee();
@@ -258,12 +258,12 @@ final class Orders {
             long total = o.unit().amount() * count;
             Money got = Money.of(total - Money.cut(total, fee));
             a.refresh(me);
-            String what = o.name() + " ×" + count;
-            m.send(player, "order.fill.done", Placeholder.unparsed("item", what),
+            Component what = Items.shown(o.item(), o.name(), count);
+            m.send(player, "order.fill.done", Placeholder.component("item", what),
                     Placeholder.unparsed("price", a.format(got)));
             Player buyer = Bukkit.getPlayer(o.buyer());
             if (buyer != null) {
-                m.send(buyer, "order.filled", Placeholder.unparsed("item", what),
+                m.send(buyer, "order.filled", Placeholder.component("item", what),
                         Placeholder.unparsed("player", player.getName()));
                 Bukkit.getScheduler().runTask(plugin, () -> plugin.market().deliver(buyer));
             }
@@ -297,7 +297,7 @@ final class Orders {
             plugin.accounts().refresh(o.buyer());
             Player buyer = Bukkit.getPlayer(o.buyer());
             if (buyer != null) {
-                plugin.messages().send(buyer, "order.expired", Placeholder.unparsed("item", o.name()));
+                plugin.messages().send(buyer, "order.expired", Placeholder.component("item", Items.shown(o.item(), o.name(), 0)));
             }
         }
     }

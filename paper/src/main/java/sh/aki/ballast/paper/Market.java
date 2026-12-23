@@ -179,12 +179,12 @@ final class Market {
                             a.refresh(player.getUniqueId());
                             a.refresh(l.seller());
                             told(l, player.getName());
-                            m.send(player, "market.buy.done", Placeholder.unparsed("item", l.name()),
+                            m.send(player, "market.buy.done", Placeholder.component("item", Items.shown(l.item(), l.name(), 0)),
                                     Placeholder.unparsed("count", Integer.toString(l.amount())));
                             Player seller = Bukkit.getPlayer(l.seller());
                             if (seller != null) {
                                 long fee = Money.cut(l.price().amount(), share);
-                                m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
+                                m.send(seller, "market.sold", Placeholder.component("item", Items.shown(l.item(), l.name(), l.amount())),
                                         Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
                             }
                             Bukkit.getScheduler().runTask(plugin, () -> deliver(player));
@@ -239,12 +239,12 @@ final class Market {
         Player seller = Bukkit.getPlayer(l.seller());
         if (seller != null) {
             long fee = Money.cut(l.price().amount(), share);
-            m.send(seller, "market.sold", Placeholder.unparsed("item", l.name() + " ×" + l.amount()),
+            m.send(seller, "market.sold", Placeholder.component("item", Items.shown(l.item(), l.name(), l.amount())),
                     Placeholder.unparsed("amount", a.format(Money.of(l.price().amount() - fee))));
         }
         Player p = Bukkit.getPlayer(buyer);
         if (p != null) {
-            m.send(p, "web.market.bought", Placeholder.unparsed("item", l.name() + " ×" + l.amount()));
+            m.send(p, "web.market.bought", Placeholder.component("item", Items.shown(l.item(), l.name(), l.amount())));
         }
         return Status.OK;
     }
@@ -290,7 +290,7 @@ final class Market {
         for (Listing l : store.expire(100)) {
             Player seller = Bukkit.getPlayer(l.seller());
             if (seller != null) {
-                plugin.messages().send(seller, "market.expired", Placeholder.unparsed("item", l.name()));
+                plugin.messages().send(seller, "market.expired", Placeholder.component("item", Items.shown(l.item(), l.name(), 0)));
             }
         }
     }

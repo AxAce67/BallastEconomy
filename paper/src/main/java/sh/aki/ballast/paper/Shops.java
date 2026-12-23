@@ -239,7 +239,7 @@ final class Shops {
         if (max < 1) {
             m.send(player, shop.selling() ? (count(stock, item) < shop.amount() ? "shop.empty" : "shop.no-room")
                     : (count(player.getInventory(), item) < shop.amount() ? "shop.need-items" : "shop.full"),
-                    Placeholder.unparsed("item", shop.name()), Placeholder.unparsed("count",
+                    Placeholder.component("item", Items.shown(item)), Placeholder.unparsed("count",
                             Integer.toString(shop.amount())));
             return;
         }
@@ -334,18 +334,18 @@ final class Shops {
                     a.refresh(id);
                     a.refresh(shop.owner());
                 }, () -> { });
-                String what = shop.name() + " ×" + total;
+                Component what = Items.shown(shop.item(), shop.name(), total);
                 Money price = Money.of(shop.price().amount() * times);
-                m.send(player, shop.selling() ? "shop.bought" : "shop.sold-to", Placeholder.unparsed("item", what),
+                m.send(player, shop.selling() ? "shop.bought" : "shop.sold-to", Placeholder.component("item", what),
                         Placeholder.unparsed("price", a.format(price)));
                 Player owner = Bukkit.getPlayer(shop.owner());
                 if (owner != null && !owner.equals(player)) {
                     m.send(owner, shop.selling() ? "shop.owner-sold" : "shop.owner-bought",
-                            Placeholder.unparsed("item", what), Placeholder.unparsed("price", a.format(price)),
+                            Placeholder.component("item", what), Placeholder.unparsed("price", a.format(price)),
                             Placeholder.unparsed("player", player.getName()));
                     if (shop.selling() && chest.getState(false) instanceof Chest left
                             && count(left.getInventory(), item) < shop.amount()) {
-                        m.send(owner, "shop.owner-empty", Placeholder.unparsed("item", shop.name()));
+                        m.send(owner, "shop.owner-empty", Placeholder.component("item", Items.shown(item)));
                     }
                 }
                 refreshDisplay(chest, shop);

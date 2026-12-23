@@ -241,19 +241,19 @@ final class Auctions {
             switch (r.status()) {
                 case OK -> {
                     acc.refresh(me);
-                    String what = a.name() + " ×" + a.amount();
-                    m.send(player, "auction.bid.done", Placeholder.unparsed("item", what),
+                    Component what = Items.shown(a.item(), a.name(), a.amount());
+                    m.send(player, "auction.bid.done", Placeholder.component("item", what),
                             Placeholder.unparsed("price", acc.format(Money.of(amount))));
                     if (a.bidder() != null) {
                         acc.refresh(a.bidder());
                         Player before = Bukkit.getPlayer(a.bidder());
                         if (before != null) {
-                            m.send(before, "auction.outbid", Placeholder.unparsed("item", what));
+                            m.send(before, "auction.outbid", Placeholder.component("item", what));
                         }
                     }
                     Player seller = Bukkit.getPlayer(a.seller());
                     if (seller != null) {
-                        m.send(seller, "auction.new-bid", Placeholder.unparsed("item", what),
+                        m.send(seller, "auction.new-bid", Placeholder.component("item", what),
                                 Placeholder.unparsed("price", acc.format(Money.of(amount))),
                                 Placeholder.unparsed("player", player.getName()));
                     }
@@ -290,27 +290,28 @@ final class Auctions {
         Accounts acc = plugin.accounts();
         double fee = plugin.market().salesFee();
         for (Auction a : store.settle(fee, 100)) {
-            String what = a.name() + " ×" + a.amount();
+            Component what = Items.shown(a.item(), a.name(), a.amount());
             Player seller = Bukkit.getPlayer(a.seller());
             if ("SOLD".equals(a.status())) {
                 acc.refresh(a.seller());
                 Discord d = plugin.discord();
                 if (d != null) {
-                    d.auction(String.valueOf(a.sellerName()), String.valueOf(a.bidderName()), what, a.bid());
+                    d.auction(String.valueOf(a.sellerName()), String.valueOf(a.bidderName()),
+                            a.name() + " ×" + a.amount(), a.bid());
                 }
                 long got = a.bid().amount() - Money.cut(a.bid().amount(), fee);
                 if (seller != null) {
-                    m.send(seller, "auction.sold", Placeholder.unparsed("item", what),
+                    m.send(seller, "auction.sold", Placeholder.component("item", what),
                             Placeholder.unparsed("price", acc.format(Money.of(got))));
                 }
                 Player winner = Bukkit.getPlayer(a.bidder());
                 if (winner != null) {
-                    m.send(winner, "auction.won", Placeholder.unparsed("item", what),
+                    m.send(winner, "auction.won", Placeholder.component("item", what),
                             Placeholder.unparsed("price", acc.format(a.bid())));
                     Bukkit.getScheduler().runTask(plugin, () -> plugin.market().deliver(winner));
                 }
             } else if (seller != null) {
-                m.send(seller, "auction.unsold", Placeholder.unparsed("item", what));
+                m.send(seller, "auction.unsold", Placeholder.component("item", what));
                 Bukkit.getScheduler().runTask(plugin, () -> plugin.market().deliver(seller));
             }
         }

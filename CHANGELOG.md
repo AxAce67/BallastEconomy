@@ -5,7 +5,7 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
-- Messages and the price chart name items in the language of your game instead of always in English
+- Messages, the price chart and `/money history` name items in the language of your game instead of always in English
 
 ## 0.1.2 - 2026-12-23
 

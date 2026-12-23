@@ -19,6 +19,8 @@ One plugin for money, jobs, trading and land.
 
 You only set targets, such as how much an hour of work should earn. Job pay and land prices are worked out from them. After that, the plugin measures every day what players really earn and how prices move, and tells you when something drifts from its target. It can also correct things by itself.
 
+<img src=".github/images/en/market.jpg" width="100%" alt="The market">
+
 ## Features
 
 - Send money with `/pay` and see the richest players with `/baltop`. Every change is recorded

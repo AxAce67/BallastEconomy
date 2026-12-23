@@ -126,7 +126,8 @@ land:
   extra-tax-per-claim: 0.25
   # Share of the price given back when land is given up or made smaller.
   refund: 0.5
-  # Days of unpaid tax before land is let go.
+  # Days of unpaid tax before land is let go. Time the server was stopped (an hour or more) doesn't count, for
+  # tax or for rents.
   grace-days: 7
   # Selling land to another player (/land sell): this share of the price is taken as a fee.
   sale-fee: 0.05

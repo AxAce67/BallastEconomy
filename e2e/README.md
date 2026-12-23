@@ -23,6 +23,8 @@ Then, from this folder after `npm install`:
     node land-more.mjs /path/to/cmds
     node land-late.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db   # flat world
     ./land-tax.sh /path/to/economy.db /path/to/cmds '<restart command>'   # right after land-more
+    node land-downtime.mjs /path/to/cmds
+    ./land-downtime.sh /path/to/economy.db /path/to/cmds '<restart command>'   # right after land-downtime
     node web-links.mjs /path/to/cmds   # with web.enabled, prints sign-in links
     ./web.sh http://localhost:8130 <Alice's link> <Bob's link>
     node web-market.mjs /path/to/cmds   # with web.enabled and death.lose: 0.1

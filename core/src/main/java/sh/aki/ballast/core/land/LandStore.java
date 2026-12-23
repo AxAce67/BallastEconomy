@@ -38,6 +38,7 @@ public final class LandStore {
     private final String people;
     private final String meta;
     private final String accounts;
+    private final String clocks;
 
     public LandStore(EconomyStore store) {
         this.store = store;
@@ -45,6 +46,7 @@ public final class LandStore {
         this.people = store.table("claim_people");
         this.meta = store.table("meta");
         this.accounts = store.table("accounts");
+        this.clocks = store.table("land_clock");
     }
 
     public void migrate() throws SQLException {
@@ -73,6 +75,9 @@ public final class LandStore {
                         "claim_id BIGINT PRIMARY KEY, "
                                 + "price BIGINT NOT NULL, "
                                 + "since BIGINT NOT NULL");
+                store.dialect().createTable(s, clocks,
+                        "server VARCHAR(64) PRIMARY KEY, "
+                                + "seen BIGINT NOT NULL");
                 store.dialect().createTable(s, store.table("plots"),
                         "id " + store.dialect().autoId() + ", "
                                 + "claim_id BIGINT NOT NULL, "
@@ -94,6 +99,64 @@ public final class LandStore {
             }
             return true;
         }, ok -> true);
+    }
+
+    /**
+     * Notes that a server is running, so that time it was stopped can be told from time that passed. When it was last
+     * seen {@code atLeast} or longer ago, its land tax and the rents that were running then are put off by that time:
+     * players can't earn on a stopped server, nor use what they rent. Returns the time put off, or 0.
+     */
+    public long running(String server, long atLeast) throws SQLException {
+        return store.transaction(tx -> {
+            long now = store.now();
+            Long seen = null;
+            try (PreparedStatement ps = tx.connection().prepareStatement(
+                    "SELECT seen FROM " + clocks + " WHERE server = ?")) {
+                ps.setString(1, server);
+                try (ResultSet r = ps.executeQuery()) {
+                    if (r.next()) {
+                        seen = r.getLong(1);
+                    }
+                }
+            }
+            if (seen == null) {
+                try (PreparedStatement ps = tx.connection().prepareStatement(
+                        store.dialect().insertIfAbsent(clocks, "server, seen", "?, ?"))) {
+                    ps.setString(1, server);
+                    ps.setLong(2, now);
+                    ps.executeUpdate();
+                }
+                return 0L;
+            }
+            try (PreparedStatement ps = tx.connection().prepareStatement(
+                    "UPDATE " + clocks + " SET seen = ? WHERE server = ? AND seen = ?")) {
+                ps.setLong(1, now);
+                ps.setString(2, server);
+                ps.setLong(3, seen);
+                if (ps.executeUpdate() != 1) {
+                    return 0L;
+                }
+            }
+            long stopped = now - seen;
+            if (stopped < atLeast) {
+                return 0L;
+            }
+            try (PreparedStatement ps = tx.connection().prepareStatement("UPDATE " + claims
+                    + " SET paid_until = paid_until + ? WHERE server = ? AND owner IS NOT NULL")) {
+                ps.setLong(1, stopped);
+                ps.setString(2, server);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = tx.connection().prepareStatement("UPDATE " + store.table("plots")
+                    + " SET paid_until = paid_until + ? WHERE tenant IS NOT NULL AND paid_until > ?"
+                    + " AND claim_id IN (SELECT id FROM " + claims + " WHERE server = ?)")) {
+                ps.setLong(1, stopped);
+                ps.setLong(2, seen);
+                ps.setString(3, server);
+                ps.executeUpdate();
+            }
+            return stopped;
+        }, x -> true);
     }
 
     /** All land on a server, with the owners' names and everyone's roles. */

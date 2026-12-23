@@ -564,6 +564,38 @@ abstract class StoreContract {
     }
 
     @Test
+    void aStoppedServerPutsTaxAndRentsOff() throws Exception {
+        var lands = new LandStore(store);
+        lands.migrate();
+        var trade = new LandTrade(store, lands);
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        long hour = 3_600_000L;
+        assertEquals(0, lands.running("s", hour));
+        var home = lands.create(land(alice, 0, 0, 19, 19), 0, 3).claim();
+        var plot = trade.createPlot(Plot.of(home.id(), "Room", "w", 1, 64, 1, 3, 70, 3, Money.of(1)));
+        var free = trade.createPlot(Plot.of(home.id(), "Free", "w", 5, 64, 5, 7, 70, 7, Money.of(1)));
+        assertEquals(Status.OK, trade.rent(plot, bob, 1, store.now()));
+        long tax = lands.get(home.id()).paidUntil();
+        long rent = trade.plot(plot.id()).paidUntil();
+        // A quick restart changes nothing, and neither does another server's stop.
+        clock.addAndGet(hour / 2);
+        assertEquals(0, lands.running("s", hour));
+        assertEquals(0, lands.running("other", hour));
+        clock.addAndGet(10 * hour);
+        assertTrue(lands.running("other", hour) >= 10 * hour);
+        assertEquals(tax, lands.get(home.id()).paidUntil());
+        // A long one puts both off by its length, once.
+        long stopped = lands.running("s", hour);
+        assertTrue(stopped >= 10 * hour);
+        assertEquals(tax + stopped, lands.get(home.id()).paidUntil());
+        assertEquals(rent + stopped, trade.plot(plot.id()).paidUntil());
+        assertEquals(0, trade.plot(free.id()).paidUntil());
+        assertEquals(0, lands.running("s", hour));
+        assertEquals(tax + stopped, lands.get(home.id()).paidUntil());
+    }
+
+    @Test
     void rentedOrResizedLandIsNotGivenUp() throws Exception {
         var lands = new LandStore(store);
         lands.migrate();

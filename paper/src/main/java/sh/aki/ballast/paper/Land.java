@@ -59,6 +59,8 @@ final class Land {
     }
 
     static final long DAY = 86_400_000L;
+    /** Shorter stops, a restart say, are not worth putting anything off for. */
+    private static final long LEAST_STOP = 3_600_000L;
     /** Blocks nobody should be put on or in. */
     private static final Set<Material> HARMFUL = Set.of(Material.FIRE, Material.SOUL_FIRE, Material.CAMPFIRE,
             Material.SOUL_CAMPFIRE, Material.MAGMA_BLOCK, Material.CACTUS, Material.SWEET_BERRY_BUSH,
@@ -104,6 +106,11 @@ final class Land {
 
     /** Loads this server's land. Blocks; at start-up. */
     void load() throws SQLException {
+        long stopped = store.running(plugin.serverName(), LEAST_STOP);
+        if (stopped > 0) {
+            plugin.getLogger().info("The server was stopped for about " + Math.round(stopped / 3_600_000.0)
+                    + " hours: land tax and rents are put off by that long.");
+        }
         List<Claim> all = store.load(plugin.serverName());
         index.clear();
         for (Claim c : all) {
@@ -651,6 +658,7 @@ final class Land {
      * the grace days is let go. Worker thread.
      */
     void collect() throws SQLException {
+        store.running(plugin.serverName(), Long.MAX_VALUE);
         long now = System.currentTimeMillis();
         List<Plot> ended = trade.expire(plugin.serverName(), now);
         for (Plot p : ended) {

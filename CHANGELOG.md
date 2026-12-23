@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+- The jobs menu names groups such as logs and pickaxes instead of showing `*_log`
+
 ## 0.1.1 - 2026-12-23
 
 - Sends anonymous usage statistics to bStats; turn it off in `plugins/bStats/config.yml` (on Velocity, `config.txt`)

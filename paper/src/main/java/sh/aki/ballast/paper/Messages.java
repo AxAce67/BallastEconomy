@@ -65,6 +65,10 @@ final class Messages {
         return MiniMessage.miniMessage().deserialize(raw(language(to), key), tags);
     }
 
+    boolean has(String key) {
+        return texts.get("en").containsKey(key);
+    }
+
     String raw(String lang, String key) {
         String text = texts.get(lang).getProperty(key);
         return text != null ? text : texts.get("en").getProperty(key, key);

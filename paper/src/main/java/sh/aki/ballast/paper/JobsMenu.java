@@ -138,7 +138,9 @@ final class JobsMenu {
                 return Component.translatable(e);
             }
         }
-        return Component.text(key);
+        // Patterns such as *_log; one that an admin added has a name only if they wrote one.
+        String name = "jobs.target." + key;
+        return messages.has(name) ? messages.get(player, name) : Component.text(key);
     }
 
     private static Component bar(double progress) {

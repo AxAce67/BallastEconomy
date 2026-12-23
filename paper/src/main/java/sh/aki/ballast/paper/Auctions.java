@@ -297,7 +297,7 @@ final class Auctions {
                 Discord d = plugin.discord();
                 if (d != null) {
                     d.auction(String.valueOf(a.sellerName()), String.valueOf(a.bidderName()),
-                            a.name() + " ×" + a.amount(), a.bid());
+                            a.key(), a.name(), a.amount(), a.bid());
                 }
                 long got = a.bid().amount() - Money.cut(a.bid().amount(), fee);
                 if (seller != null) {

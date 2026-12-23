@@ -116,20 +116,24 @@ final class Discord {
         }
     }
 
-    void marketSale(String seller, String buyer, String item, Money price) {
+    void marketSale(String seller, String buyer, String key, String item, int count, Money price) {
         Settings s = settings;
         if (s.market() && price.amount() >= s.minAmount()) {
-            post(s.webhook(), "discord.market", Map.of("seller", seller, "buyer", buyer, "item", item,
+            post(s.webhook(), "discord.market", Map.of("seller", seller, "buyer", buyer, "item", named(key, item, count, s),
                     "price", money(price)));
         }
     }
 
-    void auction(String seller, String winner, String item, Money price) {
+    void auction(String seller, String winner, String key, String item, int count, Money price) {
         Settings s = settings;
         if (s.auctions() && price.amount() >= s.minAmount()) {
-            post(s.webhook(), "discord.auction", Map.of("seller", seller, "winner", winner, "item", item,
+            post(s.webhook(), "discord.auction", Map.of("seller", seller, "winner", winner, "item", named(key, item, count, s),
                     "price", money(price)));
         }
+    }
+
+    private String named(String key, String item, int count, Settings s) {
+        return plugin.japaneseNames().of(key, item, s.language()) + " ×" + count;
     }
 
     void landSale(String seller, String buyer, String land, int width, int length, Money price) {

@@ -76,6 +76,7 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Accounts accounts;
     private final Queue<Runnable> handovers = new ConcurrentLinkedQueue<>();
     private volatile Messages messages;
+    private final JapaneseNames japaneseNames = new JapaneseNames();
 
     @Override
     public void onEnable() {
@@ -93,6 +94,9 @@ public final class BallastPlugin extends JavaPlugin {
             dialogs = new Dialogs(this);
             if (settings.marketEnabled()) {
                 startMarket(store, settings);
+                if (getConfig().getBoolean("market.japanese-names", true)) {
+                    japaneseNames.start(getDataFolder().toPath(), getServer().getMinecraftVersion(), getLogger());
+                }
             }
             if (settings.landEnabled()) {
                 LandStore landStore = new LandStore(store);
@@ -514,6 +518,10 @@ public final class BallastPlugin extends JavaPlugin {
     }
 
     /** Null when no webhook is set. */
+    JapaneseNames japaneseNames() {
+        return japaneseNames;
+    }
+
     Discord discord() {
         return discord;
     }

@@ -34,8 +34,9 @@ final class MarketMenu {
     void browse(Player player, View view) {
         Market market = plugin.market();
         plugin.accounts().async(() -> {
-            List<Listing> found = market.store().browse(view.key(), view.search(), view.sort(), view.page() * PAGE,
-                    PAGE + 1);
+            List<Listing> found = market.store().browse(view.key(), view.search(),
+                    view.search() == null ? List.of() : plugin.japaneseNames().matching(view.search()), view.sort(),
+                    view.page() * PAGE, PAGE + 1);
             int mail = market.store().mailCount(player.getUniqueId());
             Bukkit.getScheduler().runTask(plugin, () -> showBrowse(player, view, found, mail));
         }, () -> plugin.messages().send(player, "error"));

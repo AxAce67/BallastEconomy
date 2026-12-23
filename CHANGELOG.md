@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Versions follow
 ## Unreleased
 
 - Messages, the price chart and `/money history` name items in the language of your game instead of always in English
+- Item names on the web pages and in Discord posts can be Japanese, and the market can be searched by Japanese names. The names are downloaded from Mojang once (about 1 MB); turn it off with `market.japanese-names: false`
 
 ## 0.1.2 - 2026-12-23
 

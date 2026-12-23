@@ -75,8 +75,8 @@ final class WebApi {
             case "land" -> Answer.ok(land(s.player()));
             case "top" -> Answer.ok(top());
             case "admin" -> Answer.ok(admin(lang(q)));
-            case "mail" -> Answer.ok(mail(s.player()));
-            case "market/mine" -> Answer.ok(mine(s.player()));
+            case "mail" -> Answer.ok(mail(s.player(), lang(q)));
+            case "market/mine" -> Answer.ok(mine(s.player(), lang(q)));
             default -> Answer.missing();
         };
     }
@@ -110,23 +110,23 @@ final class WebApi {
         };
     }
 
-    private List<Map<String, Object>> mail(UUID player) throws SQLException {
+    private List<Map<String, Object>> mail(UUID player, String lang) throws SQLException {
         Market m = plugin.market();
         List<Map<String, Object>> out = new ArrayList<>();
         if (m != null) {
             for (var x : m.store().mail(player, 100)) {
-                out.add(Map.of("id", x.id(), "note", x.note(), "created", x.created()));
+                out.add(Map.of("id", x.id(), "note", Items.note(x.note(), plugin.japaneseNames(), lang), "created", x.created()));
             }
         }
         return out;
     }
 
-    private List<Map<String, Object>> mine(UUID player) throws SQLException {
+    private List<Map<String, Object>> mine(UUID player, String lang) throws SQLException {
         Market m = plugin.market();
         List<Map<String, Object>> out = new ArrayList<>();
         if (m != null) {
             for (var l : m.store().mine(player)) {
-                out.add(Map.of("id", l.id(), "name", l.name(), "amount", l.amount(), "price", money(l.price()),
+                out.add(Map.of("id", l.id(), "name", plugin.japaneseNames().of(l.key(), l.name(), lang), "amount", l.amount(), "price", money(l.price()),
                         "expires", l.expires(), "key", l.key()));
             }
         }
@@ -264,10 +264,12 @@ final class WebApi {
             search = search.substring(0, 40);
         }
         MarketStore.Sort sort = "cheapest".equals(q.get("sort")) ? MarketStore.Sort.CHEAPEST : MarketStore.Sort.NEWEST;
-        List<Listing> list = m.store().browse(null, search.isEmpty() ? null : search, sort, page * 30, 31);
+        List<Listing> list = m.store().browse(null, search.isEmpty() ? null : search,
+                plugin.japaneseNames().matching(search), sort, page * 30, 31);
         List<Map<String, Object>> out = new ArrayList<>();
         for (Listing l : list.subList(0, Math.min(30, list.size()))) {
-            out.add(Map.of("id", l.id(), "name", l.name(), "key", l.key(), "amount", l.amount(),
+            out.add(Map.of("id", l.id(), "name", plugin.japaneseNames().of(l.key(), l.name(), lang(q)),
+                    "key", l.key(), "amount", l.amount(),
                     "price", money(l.price()), "unit", money(Math.round((double) l.price().amount() / l.amount())),
                     "seller", String.valueOf(l.sellerName()), "expires", l.expires()));
         }

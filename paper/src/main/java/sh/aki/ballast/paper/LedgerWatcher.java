@@ -79,7 +79,7 @@ final class LedgerWatcher implements Runnable {
                     String note = String.valueOf(e.note());
                     boolean shop = note.startsWith("shop:");
                     messages.get().send(seller, shop ? "shop.sold" : "market.sold",
-                            Placeholder.unparsed("item", shop ? note.substring(5) : note),
+                            Placeholder.component("item", Items.shownNote(note)),
                             Placeholder.unparsed("amount", accounts.format(e.amount())));
                 }
             }
@@ -87,7 +87,7 @@ final class LedgerWatcher implements Runnable {
                 Player before = Bukkit.getPlayer(e.payee());
                 if (before != null) {
                     messages.get().send(before, "auction.outbid",
-                            Placeholder.unparsed("item", e.note().substring(7)));
+                            Placeholder.component("item", Items.shownNote(e.note())));
                 }
             }
             if (e.reason() == Reason.PAY && e.payee() != null) {

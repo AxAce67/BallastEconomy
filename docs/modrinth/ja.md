@@ -42,6 +42,7 @@
 - Java 21 以降
 - 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります
+- Web ページ、Discord への通知、取引所の検索で使う日本語のアイテム名を、Mojang からダウンロードします（約 1 MB、Minecraft のバージョンごとに 1 回）。止めるには `market.japanese-names: false` にします
 - サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします（Velocity では `config.txt` で `enabled=false`）
 
 ベータ版です。おかしなところがあれば、[GitHub](https://github.com/AxAce67/BallastEconomy/issues) で教えてください。

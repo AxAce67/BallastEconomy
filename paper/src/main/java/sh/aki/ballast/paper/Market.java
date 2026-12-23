@@ -216,7 +216,7 @@ final class Market {
     private void told(Listing l, String buyer) {
         Discord d = plugin.discord();
         if (d != null) {
-            d.marketSale(String.valueOf(l.sellerName()), buyer, l.name() + " ×" + l.amount(), l.price());
+            d.marketSale(String.valueOf(l.sellerName()), buyer, l.key(), l.name(), l.amount(), l.price());
         }
     }
 

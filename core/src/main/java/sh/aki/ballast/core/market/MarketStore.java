@@ -296,14 +296,23 @@ public final class MarketStore {
         return expired;
     }
 
-    /** Open listings, optionally only one item kind or matching a word, a page at a time. */
-    public List<Listing> browse(String key, String search, Sort sort, int offset, int limit) throws SQLException {
+    /**
+     * Open listings, optionally only one item kind or matching a word, a page at a time.
+     *
+     * @param kinds item kinds that match the word too, such as by their name in another language
+     */
+    public List<Listing> browse(String key, String search, List<String> kinds, Sort sort, int offset, int limit)
+            throws SQLException {
         StringBuilder sql = new StringBuilder(select()).append(" WHERE l.status = 'ACTIVE' AND l.expires > ?");
         if (key != null) {
             sql.append(" AND l.item_key = ?");
         }
         if (search != null) {
-            sql.append(" AND (l.item_key LIKE ? OR LOWER(l.item_name) LIKE ?)");
+            sql.append(" AND (l.item_key LIKE ? OR LOWER(l.item_name) LIKE ?");
+            if (!kinds.isEmpty()) {
+                sql.append(" OR l.item_key IN (?").append(", ?".repeat(kinds.size() - 1)).append(")");
+            }
+            sql.append(")");
         }
         sql.append(sort == Sort.CHEAPEST ? " ORDER BY l.price * 1.0 / l.amount, l.id" : " ORDER BY l.id DESC");
         sql.append(" LIMIT ? OFFSET ?");
@@ -317,6 +326,9 @@ public final class MarketStore {
                 String like = "%" + search.toLowerCase(Locale.ROOT).replace("%", "").replace("_", "") + "%";
                 p.setString(i++, like);
                 p.setString(i++, like);
+                for (String kind : kinds) {
+                    p.setString(i++, kind);
+                }
             }
             p.setInt(i++, limit);
             p.setInt(i, offset);

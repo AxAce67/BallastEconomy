@@ -172,11 +172,13 @@ abstract class StoreContract {
         assertEquals(Status.OK, listed.status());
         assertEquals(Money.of(996), store.account(alice).orElseThrow().balance());
         assertEquals(1, market.count(alice));
-        assertEquals("Alice", market.browse(null, null, MarketStore.Sort.NEWEST, 0, 10)
+        assertEquals("Alice", market.browse(null, null, List.of(), MarketStore.Sort.NEWEST, 0, 10)
                 .getFirst().sellerName());
-        assertEquals(1, market.browse("diamond", null, MarketStore.Sort.CHEAPEST, 0, 10)
+        assertEquals(1, market.browse("diamond", null, List.of(), MarketStore.Sort.CHEAPEST, 0, 10)
                 .size());
-        assertEquals(1, market.browse(null, "DIAM", MarketStore.Sort.NEWEST, 0, 10).size());
+        assertEquals(1, market.browse(null, "DIAM", List.of(), MarketStore.Sort.NEWEST, 0, 10).size());
+        assertEquals(1, market.browse(null, "ダイヤ", List.of("coal", "diamond"), MarketStore.Sort.NEWEST, 0, 10).size());
+        assertEquals(0, market.browse(null, "石炭", List.of("coal"), MarketStore.Sort.NEWEST, 0, 10).size());
 
         assertEquals(Status.INVALID, market.buy(listed.id(), alice, 0.05).status());
         assertEquals(Status.OK, market.buy(listed.id(), bob, 0.05).status());
@@ -207,7 +209,7 @@ abstract class StoreContract {
                 .id();
 
         assertEquals(Status.NOT_ENOUGH, market.buy(c, bob, 0).status());
-        assertEquals(1, market.browse("sand", null, MarketStore.Sort.NEWEST, 0, 10).size());
+        assertEquals(1, market.browse("sand", null, List.of(), MarketStore.Sort.NEWEST, 0, 10).size());
         assertTrue(market.cancel(a, alice));
         assertTrue(!market.cancel(a, alice));
         clock.addAndGet(100);

@@ -85,6 +85,13 @@ final class Items {
         return count > 0 ? shown.append(Component.text(" ×" + count)) : shown;
     }
 
+    /** The same as plain text, for the web pages. */
+    static String note(String note, JapaneseNames names, String lang) {
+        Matcher n = NOTE.matcher(note);
+        Material item = n.matches() ? ByName.ALL.get(n.group(1)) : null;
+        return item == null ? note : names.of(item.getKey().getKey(), n.group(1), lang) + n.group(2);
+    }
+
     /** The custom name if it has one, else the item's id in words ("Diamond Sword"). */
     static String name(ItemStack item) {
         ItemMeta meta = item.getItemMeta();
@@ -94,7 +101,7 @@ final class Items {
         return words(key(item));
     }
 
-    private static String words(String key) {
+    static String words(String key) {
         StringBuilder out = new StringBuilder();
         for (String word : key.split("_")) {
             if (!word.isEmpty()) {

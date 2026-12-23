@@ -42,6 +42,7 @@ All commands, permissions and settings are in the [README](https://github.com/Ax
 - Java 21 or newer
 - Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player
+- Downloads the Japanese item names from Mojang once per Minecraft version (about 1 MB), for the web pages, Discord and market search. To turn it off, set `market.japanese-names: false`
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml` (on Velocity, `enabled=false` in `config.txt`)
 
 This is a beta. If something is wrong, please report it on [GitHub](https://github.com/AxAce67/BallastEconomy/issues).

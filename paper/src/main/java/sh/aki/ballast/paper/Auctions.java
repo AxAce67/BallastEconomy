@@ -110,7 +110,7 @@ final class Auctions {
             }
             store.start(id, Items.encode(item), Items.key(item), Items.name(item), count, Money.of(price), ends,
                     plugin.serverName());
-            m.send(player, "auction.started", Placeholder.unparsed("item", Items.name(item) + " ×" + count),
+            m.send(player, "auction.started", Placeholder.component("item", Items.shown(item).append(Component.text(" ×" + count))),
                     Placeholder.unparsed("price", plugin.accounts().format(Money.of(price))),
                     Placeholder.unparsed("hours", Integer.toString(h)));
         }, () -> {

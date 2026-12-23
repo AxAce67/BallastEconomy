@@ -148,7 +148,7 @@ final class Market {
                 return;
             }
             plugin.accounts().refresh(id);
-            m.send(player, "market.sell.done", Placeholder.unparsed("item", Items.name(listed)),
+            m.send(player, "market.sell.done", Placeholder.component("item", Items.shown(listed)),
                     Placeholder.unparsed("count", Integer.toString(count)),
                     Placeholder.unparsed("price", plugin.accounts().format(Money.of(price))));
         }, () -> {

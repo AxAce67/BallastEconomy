@@ -41,6 +41,12 @@ final class Items {
         return item.getType().getKey().getKey();
     }
 
+    /** What to call the item in messages: its custom name, else its name in the language of the reader's game. */
+    static Component shown(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        return meta != null && meta.hasDisplayName() ? Component.text(name(item)) : Component.translatable(item);
+    }
+
     /** The custom name if it has one, else the item's id in words ("Diamond Sword"). */
     static String name(ItemStack item) {
         ItemMeta meta = item.getItemMeta();

@@ -99,7 +99,7 @@ final class Orders {
             switch (r.status()) {
                 case OK -> {
                     a.refresh(id);
-                    m.send(player, "order.placed", Placeholder.unparsed("item", Items.name(one)),
+                    m.send(player, "order.placed", Placeholder.component("item", Items.shown(one)),
                             Placeholder.unparsed("count", Integer.toString(quantity)),
                             Placeholder.unparsed("price", a.format(Money.of(unit))),
                             Placeholder.unparsed("total", a.format(Money.of(unit * quantity))));

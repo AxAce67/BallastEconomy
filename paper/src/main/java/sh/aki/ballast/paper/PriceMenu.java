@@ -44,7 +44,7 @@ final class PriceMenu {
             PriceHistory.Point month) {
         Messages m = plugin.messages();
         Accounts a = plugin.accounts();
-        Menu menu = new Menu(6, m.get(p, "price.title", Placeholder.unparsed("item", Items.name(item))));
+        Menu menu = new Menu(6, m.get(p, "price.title", Placeholder.component("item", Items.shown(item))));
         double max = points.stream().filter(x -> x.sold() > 0).mapToDouble(PriceHistory.Point::unit).max().orElse(0);
         for (int col = 0; col < COLUMNS; col++) {
             PriceHistory.Point pt = points.get(col);

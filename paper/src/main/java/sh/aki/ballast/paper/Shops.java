@@ -156,7 +156,7 @@ final class Shops {
                     Shop shop = store.get(id);
                     Bukkit.getScheduler().runTask(plugin, () -> refreshDisplay(chest, shop));
                 }, () -> { });
-                m.send(player, "shop.created", Placeholder.unparsed("item", Items.name(item)),
+                m.send(player, "shop.created", Placeholder.component("item", Items.shown(item)),
                         Placeholder.unparsed("count", Integer.toString(amount)),
                         Placeholder.unparsed("price", plugin.accounts().format(Money.of(price))));
             });

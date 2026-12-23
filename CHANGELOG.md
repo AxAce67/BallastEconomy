@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.4 - 2026-12-23
 
 - Fixed: sand, red sand and gravel placed in the air paid the digger job again after they fell
 - Fixed: on Minecraft 1.21.9 and newer, strangers could take items from shelves on someone's land

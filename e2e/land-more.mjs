@@ -37,8 +37,9 @@ box(22); box(-16);
 const started = Date.now();
 
 // Armor stands.
-run(`summon armor_stand ${X(8) + 0.5} ${Y(0)} ${Z(-6) + 0.5} {equipment:{head:{id:"diamond_helmet",count:1}},Rotation:[180f,0f]}`);
-run(`summon armor_stand ${X(-4) + 0.5} ${Y(0)} ${Z(-6) + 0.5} {equipment:{head:{id:"golden_helmet",count:1}},Rotation:[180f,0f]}`);
+const head = item => alice.registry.isOlderThan('1.21.5') ? `ArmorItems:[{},{},{},{id:"${item}",count:1}]` : `equipment:{head:{id:"${item}",count:1}}`;
+run(`summon armor_stand ${X(8) + 0.5} ${Y(0)} ${Z(-6) + 0.5} {${head("diamond_helmet")},Rotation:[180f,0f]}`);
+run(`summon armor_stand ${X(-4) + 0.5} ${Y(0)} ${Z(-6) + 0.5} {${head("golden_helmet")},Rotation:[180f,0f]}`);
 await wait(800);
 const takeHelmet = async (dx) => {
   tp('Bob', dx, 0, -4); await wait(800);
@@ -61,8 +62,8 @@ const poison = async (dx) => {
   tp('Bob', dx, 0, -1); await wait(800);
   const cow = bob.nearestEntity(e => e.name === 'cow');
   const before = health(cow);
-  run('give Bob lingering_potion[potion_contents={potion:"minecraft:harming"}] 1'); await wait(500);
-  await bob.equip(bob.inventory.items().find(i => i.name === 'lingering_potion'), 'hand');
+  // Put in the hand by the server: on 1.21.1 the bot library cannot read potions.
+  run('item replace entity Bob weapon.mainhand with lingering_potion[potion_contents={potion:"minecraft:harming"}]'); await wait(500);
   await bob.lookAt(cow.position, true); bob.activateItem();
   await wait(4000);
   return [before, health(cow), cow];

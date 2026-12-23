@@ -1,7 +1,5 @@
 package sh.aki.ballast.paper;
 
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
-import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -103,30 +101,28 @@ final class Shops {
             return;
         }
         ItemStack shown = hand.clone();
-        List<DialogInput> inputs = new ArrayList<>(List.of(
-                DialogInput.singleOption("mode", m.get(player, "shop.create.mode"), List.of(
-                        SingleOptionDialogInput.OptionEntry.create("sell", m.get(player, "shop.mode.sell"), true),
-                        SingleOptionDialogInput.OptionEntry.create("buy", m.get(player, "shop.mode.buy"), false)))
-                        .build(),
-                DialogInput.numberRange("amount", m.get(player, "shop.create.amount"), 1,
-                        shown.getMaxStackSize()).step(1f).initial((float) Math.min(shown.getAmount(),
-                        shown.getMaxStackSize())).labelFormat("%s: %s").build(),
-                DialogInput.text("price", m.get(player, "shop.create.price")).maxLength(15).build()));
+        List<Dialogs.Input> inputs = new ArrayList<>(List.of(
+                new Dialogs.Choice("mode", m.get(player, "shop.create.mode"), List.of(
+                        new Dialogs.Option("sell", m.get(player, "shop.mode.sell"), true),
+                        new Dialogs.Option("buy", m.get(player, "shop.mode.buy"), false))),
+                new Dialogs.Range("amount", m.get(player, "shop.create.amount"), 1, shown.getMaxStackSize(),
+                        Math.min(shown.getAmount(), shown.getMaxStackSize())),
+                new Dialogs.Text("price", m.get(player, "shop.create.price"), "", 15)));
         if (plugin.shopsOnMap()) {
-            inputs.add(DialogInput.bool("map", m.get(player, "shop.create.map")).initial(false).build());
+            inputs.add(new Dialogs.Tick("map", m.get(player, "shop.create.map"), false));
         }
         plugin.dialogs().form(player, m.get(player, "shop.create.title"), shown, List.of(
                 m.get(player, "shop.create.hint")), inputs, m.get(player, "shop.create.confirm"),
                 m.get(player, "cancel"), r -> {
-                    long price = Market.parseMoney(r.getText("price"));
-                    Float amount = r.getFloat("amount");
+                    long price = Market.parseMoney(r.text("price"));
+                    Integer amount = r.number("amount");
                     if (price < 1) {
                         m.send(player, "market.sell.bad-price");
                         return;
                     }
                     create(player, chest, shown, amount == null ? 1
-                            : Math.clamp(Math.round(amount), 1, shown.getMaxStackSize()), price,
-                            !"buy".equals(r.getText("mode")), Boolean.TRUE.equals(r.getBoolean("map")));
+                            : Math.clamp(amount, 1, shown.getMaxStackSize()), price,
+                            !"buy".equals(r.text("mode")), Boolean.TRUE.equals(r.ticked("map")));
                 });
     }
 
@@ -283,13 +279,13 @@ final class Shops {
                 Placeholder.unparsed("count", Integer.toString(shop.amount())),
                 Placeholder.unparsed("price", a.format(shop.price()))));
         lines.add(m.get(player, "shop.offer.owner", Placeholder.unparsed("player", String.valueOf(shop.ownerName()))));
-        List<DialogInput> inputs = max == 1 ? List.of() : List.of(DialogInput.numberRange("times",
-                m.get(player, "shop.offer.times"), 1, max).step(1f).initial(1f).labelFormat("%s: %s").build());
+        List<Dialogs.Input> inputs = max == 1 ? List.of() : List.of(new Dialogs.Range("times",
+                m.get(player, "shop.offer.times"), 1, max, 1));
         plugin.dialogs().form(player, m.get(player, shop.selling() ? "shop.offer.title-sell" : "shop.offer.title-buy"),
                 shown, lines, inputs, m.get(player, shop.selling() ? "shop.offer.confirm-sell"
                         : "shop.offer.confirm-buy"), m.get(player, "cancel"), r -> {
-                    Float times = r.getFloat("times");
-                    trade(player, chest, shop, times == null ? 1 : Math.round(times));
+                    Integer times = r.number("times");
+                    trade(player, chest, shop, times == null ? 1 : times);
                 });
     }
 

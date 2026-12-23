@@ -7,7 +7,7 @@
 Money, jobs, trading and land in one plugin that keeps an eye on prices (Minecraft, Paper / Purpur)
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BallastEconomy/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BallastEconomy/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/BallastEconomy?include_prereleases&label=release)](https://github.com/AxAce67/BallastEconomy/releases) [![license](https://img.shields.io/github/license/AxAce67/BallastEconomy)](LICENSE)<br>
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.8%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 **English** | [日本語](README.ja.md)
 
@@ -122,7 +122,8 @@ Setup and how to check it: [docs/multi-server.md](docs/multi-server.md) (Japanes
 
 ## Requirements
 
-- Paper 1.21.8 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
+- Paper 1.21.1 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
+- Input screens need 1.21.7. On older versions, chest menus open instead, and prices and names are typed in the chat (nobody else sees them)
 - Java 21 or newer
 - Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, FeatherMap, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player

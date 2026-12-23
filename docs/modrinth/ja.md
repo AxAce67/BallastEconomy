@@ -63,7 +63,8 @@
 
 ## 動作環境
 
-- Paper 1.21.8 以降、または Purpur などの派生版。Spigot と Folia では動きません
+- Paper 1.21.1 以降、または Purpur などの派生版。Spigot と Folia では動きません
+- 値段などの入力画面が出るのは 1.21.7 以降です。それより古い版ではチェストのメニューになり、値段や名前はチャットで入力します（他の人には見えません）
 - Java 21 以降
 - 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、FeatherMap、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります

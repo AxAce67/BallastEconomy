@@ -3,6 +3,10 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Works on Paper 1.21.1 to 1.21.7 too. Before 1.21.7 plugins cannot use input screens, so forms open as chest menus there, and prices and names are typed in the chat, unseen by others
+
 ## 0.1.6 - 2026-12-24
 
 - Land is shown on FeatherMap too, as on BlueMap (`land.feathermap`)

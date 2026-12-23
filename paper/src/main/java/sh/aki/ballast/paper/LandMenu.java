@@ -1,7 +1,5 @@
 package sh.aki.ballast.paper;
 
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
-import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -206,10 +204,10 @@ final class LandMenu {
         Messages m = m();
         p.closeInventory();
         plugin.dialogs().form(p, m.get(p, "land.menu.add"), null, List.of(), List.of(
-                DialogInput.text("name", m.get(p, "land.menu.add-name")).maxLength(16).build(),
+                new Dialogs.Text("name", m.get(p, "land.menu.add-name"), "", 16),
                 roleInput(p, c, Role.MEMBER)), m.get(p, "land.menu.add"), m.get(p, "cancel"), r -> {
-                    String name = r.getText("name");
-                    Role role = Role.valueOf(String.valueOf(r.getText("role")).toUpperCase(Locale.ROOT));
+                    String name = r.text("name");
+                    Role role = Role.valueOf(String.valueOf(r.text("role")).toUpperCase(Locale.ROOT));
                     setRoleByName(p, c, name == null ? "" : name.trim(), role);
                 });
     }
@@ -219,23 +217,23 @@ final class LandMenu {
         p.closeInventory();
         plugin.dialogs().form(p, Component.text(name), null, List.of(), List.of(roleInput(p, c, c.role(who))),
                 m.get(p, "land.menu.save"), m.get(p, "cancel"), r -> {
-                    Role role = Role.valueOf(String.valueOf(r.getText("role")).toUpperCase(Locale.ROOT));
+                    Role role = Role.valueOf(String.valueOf(r.text("role")).toUpperCase(Locale.ROOT));
                     apply(p, c, who, name, role);
                 });
     }
 
-    private DialogInput roleInput(Player p, Claim c, Role current) {
+    private Dialogs.Input roleInput(Player p, Claim c, Role current) {
         Messages m = m();
-        List<SingleOptionDialogInput.OptionEntry> options = new ArrayList<>();
+        List<Dialogs.Option> options = new ArrayList<>();
         List<Role> roles = new ArrayList<>(List.of(Role.MEMBER, Role.BANNED, Role.VISITOR));
         if (p.getUniqueId().equals(c.owner()) || c.serverRun()) {
             roles.add(1, Role.MANAGER);
         }
         for (Role r : roles) {
-            options.add(SingleOptionDialogInput.OptionEntry.create(key(r), m.get(p, r == Role.VISITOR
+            options.add(new Dialogs.Option(key(r), m.get(p, r == Role.VISITOR
                     ? "land.menu.remove" : "land.role." + key(r)), r == current));
         }
-        return DialogInput.singleOption("role", m.get(p, "land.menu.role"), options).build();
+        return new Dialogs.Choice("role", m.get(p, "land.menu.role"), options);
     }
 
     /** Looks a player up by name (they must have played here) and gives them a role. */
@@ -285,10 +283,10 @@ final class LandMenu {
         Messages m = m();
         p.closeInventory();
         plugin.dialogs().form(p, m.get(p, "land.menu.rename"), null, List.of(), List.of(
-                DialogInput.text("name", m.get(p, "land.menu.rename")).initial(c.name()).maxLength(32).build()),
+                new Dialogs.Text("name", m.get(p, "land.menu.rename"), c.name(), 32)),
                 m.get(p, "land.menu.save"), m.get(p, "cancel"), r -> {
                     Claim now = land.get(c.id());
-                    String name = r.getText("name");
+                    String name = r.text("name");
                     if (now != null && land.manages(p, now)) {
                         land.update(now.withName(name == null ? "" : name.strip()));
                         m.send(p, "land.renamed");
@@ -301,11 +299,10 @@ final class LandMenu {
         p.closeInventory();
         plugin.dialogs().form(p, m.get(p, "land.menu.tax"), null, List.of(m.get(p, "land.buy.tax",
                 Placeholder.unparsed("tax", plugin.accounts().format(Money.of(tax))))), List.of(
-                DialogInput.numberRange("days", m.get(p, "land.menu.days"), 1, 30).step(1f).initial(7f)
-                        .labelFormat("%s: %s").build()),
+                new Dialogs.Range("days", m.get(p, "land.menu.days"), 1, 30, 7)),
                 m.get(p, "land.menu.pay"), m.get(p, "cancel"), r -> {
-                    Float days = r.getFloat("days");
-                    land.prepay(p, c, days == null ? 1 : Math.round(days));
+                    Integer days = r.number("days");
+                    land.prepay(p, c, days == null ? 1 : days);
                 });
     }
 

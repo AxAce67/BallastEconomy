@@ -1,6 +1,11 @@
 # End-to-end bots
 
-Bots that join a local Paper 1.21.8 test server (offline mode, port 25660) and use the plugin like players.
+Bots that join a local Paper test server (offline mode, port 25660) and use the plugin like players.
+
+`./ci.sh` runs the ones that need nothing but Paper, as CI does: it downloads the server and gives each test a fresh
+world. The rest of this page is for running them by hand.
+
+The bots speak 1.21.8 unless `BOT_VERSION` says otherwise, such as `BOT_VERSION=1.21.1`.
 For a 26.1 server, set `BOT_VERSION=26.1` (the newest version the bot library speaks).
 The server reads its console from a file, so the bots can run admin commands:
 
@@ -8,6 +13,7 @@ The server reads its console from a file, so the bots can run admin commands:
 
 Then, from this folder after `npm install`:
 
+    node forms.mjs /path/to/cmds   # every form, on versions with and without dialogs
     node market.mjs /path/to/cmds
     node shop.mjs /path/to/cmds
     node trade.mjs /path/to/cmds
@@ -40,5 +46,5 @@ Then, from this folder after `npm install`:
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite
 database (needs `sqlite3`).
 
-`lib.mjs` has the helpers, including pressing dialog buttons (mineflayer 4.39 sends that packet in an old
+`lib.mjs` has the helpers, including filling in forms: dialogs, or the chest menus before 1.21.7 (mineflayer 4.39 sends that packet in an old
 shape for 1.21.8).

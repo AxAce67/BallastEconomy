@@ -1,6 +1,5 @@
 package sh.aki.ballast.paper;
 
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -93,9 +92,9 @@ final class MarketMenu {
         menu.set(48, button(Material.OAK_SIGN, m.get(player, "market.search")), c -> {
             player.closeInventory();
             plugin.dialogs().form(player, m.get(player, "market.search"), null, List.of(),
-                    List.of(DialogInput.text("q", m.get(player, "market.search.label")).maxLength(32).build()),
+                    List.of(new Dialogs.Text("q", m.get(player, "market.search.label"), "", 32)),
                     m.get(player, "market.search"), m.get(player, "cancel"), r -> {
-                        String q = r.getText("q");
+                        String q = r.text("q");
                         browse(player, new View(0, view.sort(), null, q == null || q.isBlank() ? null : q.trim()));
                     });
         });

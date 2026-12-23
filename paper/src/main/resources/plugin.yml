@@ -1,7 +1,7 @@
 name: BallastEconomy
 version: '${version}'
 main: sh.aki.ballast.paper.BallastPlugin
-api-version: '1.21.8'
+api-version: '1.21.1'
 description: Economy, jobs, trading and land that keep themselves balanced.
 authors: [AxAce67]
 website: https://github.com/AxAce67/BallastEconomy

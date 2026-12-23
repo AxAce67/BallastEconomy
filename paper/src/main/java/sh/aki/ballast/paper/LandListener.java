@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Material;
@@ -578,9 +579,8 @@ final class LandListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     void onTeleport(PlayerTeleportEvent e) {
-        PlayerTeleportEvent.TeleportCause cause = e.getCause();
-        if (cause != PlayerTeleportEvent.TeleportCause.ENDER_PEARL
-                && cause != PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT) {
+        // By name: chorus fruit became one of several "consumable effects" in 1.21.4.
+        if (!Set.of("ENDER_PEARL", "CHORUS_FRUIT", "CONSUMABLE_EFFECT").contains(e.getCause().name())) {
             return;
         }
         Claim c = land.at(e.getTo());

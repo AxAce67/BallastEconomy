@@ -91,7 +91,7 @@ public final class BallastPlugin extends JavaPlugin {
             store.migrate();
             accounts = new Accounts(store, settings.currency(), getLogger());
             serverName = settings.serverName();
-            dialogs = new Dialogs(this);
+            dialogs = new Dialogs(this, messages);
             if (settings.marketEnabled()) {
                 startMarket(store, settings);
                 if (getConfig().getBoolean("market.japanese-names", true)) {
@@ -237,6 +237,9 @@ public final class BallastPlugin extends JavaPlugin {
         // After /reload or a late load, players already here need their accounts too.
         Bukkit.getOnlinePlayers().forEach(joins::arrived);
         pm.registerEvents(new Menu.Clicks(), this);
+        if (dialogs.listener() != null) {
+            pm.registerEvents(dialogs.listener(), this);
+        }
         death = new DeathListener(this, DeathListener.Settings.of(getConfig()));
         pm.registerEvents(death, this);
         if (shops != null) {

@@ -1,6 +1,5 @@
 package sh.aki.ballast.paper;
 
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,16 +60,15 @@ final class Orders {
                 }
                 lines.add(m.get(player, "order.place.hint", Placeholder.unparsed("days",
                         Integer.toString(settings.days()))));
-                List<DialogInput> inputs = List.of(
-                        DialogInput.text("unit", m.get(player, "order.place.unit"))
-                                .initial(recent > 0 ? Long.toString(Math.max(1, Math.round(recent))) : "")
-                                .maxLength(15).build(),
-                        DialogInput.text("quantity", m.get(player, "order.place.quantity"))
-                                .initial(Integer.toString(template.getMaxStackSize())).maxLength(6).build());
+                List<Dialogs.Input> inputs = List.of(
+                        new Dialogs.Text("unit", m.get(player, "order.place.unit"),
+                                recent > 0 ? Long.toString(Math.max(1, Math.round(recent))) : "", 15),
+                        new Dialogs.Text("quantity", m.get(player, "order.place.quantity"),
+                                Integer.toString(template.getMaxStackSize()), 6));
                 plugin.dialogs().form(player, m.get(player, "order.place.title"), template, lines, inputs,
                         m.get(player, "order.place.confirm"), m.get(player, "cancel"), r -> {
-                            long unit = Market.parseMoney(r.getText("unit"));
-                            long quantity = Market.parseMoney(r.getText("quantity"));
+                            long unit = Market.parseMoney(r.text("unit"));
+                            long quantity = Market.parseMoney(r.text("quantity"));
                             if (unit < 1 || quantity < 1 || quantity > MAX_QUANTITY) {
                                 m.send(player, "order.place.bad");
                                 return;
@@ -209,13 +207,12 @@ final class Orders {
                 m.get(player, "order.icon.price", Placeholder.unparsed("price", a.format(o.unit()))),
                 m.get(player, "order.fill.have", Placeholder.unparsed("count", Integer.toString(have)),
                         Placeholder.unparsed("sales", Market.percent(fee))));
-        List<DialogInput> inputs = max == 1 ? List.of() : List.of(DialogInput.numberRange("count",
-                m.get(player, "order.fill.count"), 1, max).step(1f).initial((float) max).labelFormat("%s: %s")
-                .build());
+        List<Dialogs.Input> inputs = max == 1 ? List.of() : List.of(new Dialogs.Range("count",
+                m.get(player, "order.fill.count"), 1, max, max));
         plugin.dialogs().form(player, m.get(player, "order.fill.title"), item, lines, inputs,
                 m.get(player, "order.fill.confirm"), m.get(player, "cancel"), r -> {
-                    Float count = r.getFloat("count");
-                    fill(player, o, count == null ? 1 : Math.round(count));
+                    Integer count = r.number("count");
+                    fill(player, o, count == null ? 1 : count);
                 });
     }
 

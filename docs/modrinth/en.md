@@ -63,7 +63,8 @@ All commands, permissions and settings are in the [README](https://github.com/Ax
 
 ## Requirements
 
-- Paper 1.21.8 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
+- Paper 1.21.1 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
+- Input screens need 1.21.7. On older versions, chest menus open instead, and prices and names are typed in the chat (nobody else sees them)
 - Java 21 or newer
 - Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, FeatherMap, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player

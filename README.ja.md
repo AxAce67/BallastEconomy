@@ -7,7 +7,7 @@
 お金、仕事、取引、土地をまとめたプラグイン。物価が崩れないように見張ります（Minecraft / Paper・Purpur 用）
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BallastEconomy/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BallastEconomy/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/BallastEconomy?include_prereleases&label=release)](https://github.com/AxAce67/BallastEconomy/releases) [![license](https://img.shields.io/github/license/AxAce67/BallastEconomy)](LICENSE)<br>
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.8%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 [English](README.md) | **日本語**
 
@@ -131,7 +131,8 @@
 
 ## 動作環境
 
-- Paper 1.21.8 以降、または Purpur などの派生版。Spigot と Folia では動きません
+- Paper 1.21.1 以降、または Purpur などの派生版。Spigot と Folia では動きません
+- 値段などの入力画面が出るのは 1.21.7 以降です。それより古い版ではチェストのメニューになり、値段や名前はチャットで入力します（他の人には見えません）
 - Java 21 以降
 - 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、FeatherMap、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります

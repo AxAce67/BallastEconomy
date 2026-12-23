@@ -11,11 +11,14 @@ repositories {
 // FeatherMap's API, copied from github.com/AxAce67/FeatherMap: only to compile against, never put in the jar.
 val feathermapApi: SourceSet by sourceSets.creating
 
+// What only newer servers have: dialogs. The rest is compiled against the oldest one, so nothing newer is used by accident.
+val newer: SourceSet by sourceSets.creating
+
 dependencies {
-    "feathermapApiCompileOnly"("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    "feathermapApiCompileOnly"("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
     compileOnly(feathermapApi.output)
-    // Oldest supported API: 1.21.8 has the dialogs used for amounts and confirmations.
-    compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    // Oldest supported API.
+    compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
     // Downloaded by Paper at startup (plugin.yml libraries). Paper ships the SQLite and MySQL drivers itself.
     compileOnly("com.zaxxer:HikariCP:7.1.0")
     // Optional: other plugins use our money through it.
@@ -24,7 +27,9 @@ dependencies {
     compileOnly("me.clip:placeholderapi:2.11.6") { isTransitive = false }
     compileOnly("redis.clients:jedis:5.2.0")
     implementation(project(":core"))
-    testImplementation("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    testImplementation("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
+    "newerCompileOnly"("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    "newerCompileOnly"(sourceSets.main.get().output)
 }
 
 tasks {
@@ -32,6 +37,7 @@ tasks {
         archiveFileName = "BallastEconomy-Paper-${project.version}.jar"
         dependsOn(":core:classes")
         from(project(":core").the<SourceSetContainer>()["main"].output)
+        from(newer.output)
     }
 
     processResources {
@@ -43,6 +49,6 @@ tasks {
     }
 
     runServer {
-        minecraftVersion("1.21.8")
+        minecraftVersion("1.21.1")
     }
 }

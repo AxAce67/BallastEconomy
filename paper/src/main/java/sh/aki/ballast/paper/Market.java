@@ -1,6 +1,5 @@
 package sh.aki.ballast.paper;
 
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -94,19 +93,18 @@ final class Market {
                 Placeholder.unparsed("listing", percent(listingShare())),
                 Placeholder.unparsed("sales", percent(salesFee())),
                 Placeholder.unparsed("days", Integer.toString(settings.days()))));
-        List<DialogInput> inputs = new ArrayList<>();
+        List<Dialogs.Input> inputs = new ArrayList<>();
         String initial = unit > 0 ? Long.toString(Math.max(1, Math.round(unit * shown.getAmount()))) : "";
-        inputs.add(DialogInput.text("price", m.get(player, "market.sell.price")).initial(initial).maxLength(15)
-                .build());
+        inputs.add(new Dialogs.Text("price", m.get(player, "market.sell.price"), initial, 15));
         if (shown.getAmount() > 1) {
-            inputs.add(DialogInput.numberRange("amount", m.get(player, "market.sell.amount"), 1, shown.getAmount())
-                    .step(1f).initial((float) shown.getAmount()).labelFormat("%s: %s").build());
+            inputs.add(new Dialogs.Range("amount", m.get(player, "market.sell.amount"), 1, shown.getAmount(),
+                    shown.getAmount()));
         }
         plugin.dialogs().form(player, m.get(player, "market.sell.title"), shown, lines, inputs,
                 m.get(player, "market.sell.confirm"), m.get(player, "cancel"), response -> {
-                    long price = parseMoney(response.getText("price"));
-                    Float amount = response.getFloat("amount");
-                    int count = amount == null ? shown.getAmount() : Math.round(amount);
+                    long price = parseMoney(response.text("price"));
+                    Integer amount = response.number("amount");
+                    int count = amount == null ? shown.getAmount() : amount;
                     if (price < 1) {
                         m.send(player, "market.sell.bad-price");
                         return;

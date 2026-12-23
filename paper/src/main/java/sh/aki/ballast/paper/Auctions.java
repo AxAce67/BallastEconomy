@@ -1,6 +1,5 @@
 package sh.aki.ballast.paper;
 
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,30 +53,29 @@ final class Auctions {
         }
         ItemStack shown = hand.clone();
         Settings s = settings;
-        List<DialogInput> inputs = new ArrayList<>();
-        inputs.add(DialogInput.text("price", m.get(player, "auction.start.price")).maxLength(15).build());
+        List<Dialogs.Input> inputs = new ArrayList<>();
+        inputs.add(new Dialogs.Text("price", m.get(player, "auction.start.price"), "", 15));
         if (s.maxHours() > 1) {
-            inputs.add(DialogInput.numberRange("hours", m.get(player, "auction.start.hours"), 1, s.maxHours())
-                    .step(1f).initial((float) Math.min(s.defaultHours(), s.maxHours())).labelFormat("%s: %s")
-                    .build());
+            inputs.add(new Dialogs.Range("hours", m.get(player, "auction.start.hours"), 1, s.maxHours(),
+                    Math.min(s.defaultHours(), s.maxHours())));
         }
         if (shown.getAmount() > 1) {
-            inputs.add(DialogInput.numberRange("amount", m.get(player, "market.sell.amount"), 1, shown.getAmount())
-                    .step(1f).initial((float) shown.getAmount()).labelFormat("%s: %s").build());
+            inputs.add(new Dialogs.Range("amount", m.get(player, "market.sell.amount"), 1, shown.getAmount(),
+                    shown.getAmount()));
         }
         List<Component> lines = List.of(m.get(player, "auction.start.hint",
                 Placeholder.unparsed("sales", Market.percent(plugin.market().salesFee()))));
         plugin.dialogs().form(player, m.get(player, "auction.start.title"), shown, lines, inputs,
                 m.get(player, "auction.start.confirm"), m.get(player, "cancel"), r -> {
-                    long price = Market.parseMoney(r.getText("price"));
-                    Float hours = r.getFloat("hours");
-                    Float amount = r.getFloat("amount");
+                    long price = Market.parseMoney(r.text("price"));
+                    Integer hours = r.number("hours");
+                    Integer amount = r.number("amount");
                     if (price < 1) {
                         m.send(player, "market.sell.bad-price");
                         return;
                     }
-                    start(player, shown, amount == null ? shown.getAmount() : Math.round(amount), price,
-                            hours == null ? s.defaultHours() : Math.round(hours));
+                    start(player, shown, amount == null ? shown.getAmount() : amount, price,
+                            hours == null ? s.defaultHours() : hours);
                 });
     }
 
@@ -218,10 +216,9 @@ final class Auctions {
         lines.add(m.get(player, "auction.bid.minimum", Placeholder.unparsed("price", acc.format(Money.of(minimum)))));
         lines.add(m.get(player, "auction.bid.hold"));
         plugin.dialogs().form(player, m.get(player, "auction.bid.title"), item, lines,
-                List.of(DialogInput.text("bid", m.get(player, "auction.bid.amount")).initial(Long.toString(minimum))
-                        .maxLength(15).build()),
+                List.of(new Dialogs.Text("bid", m.get(player, "auction.bid.amount"), Long.toString(minimum), 15)),
                 m.get(player, "auction.bid.confirm"), m.get(player, "cancel"), r -> {
-                    long amount = Market.parseMoney(r.getText("bid"));
+                    long amount = Market.parseMoney(r.text("bid"));
                     if (amount < 1) {
                         m.send(player, "market.sell.bad-price");
                         return;

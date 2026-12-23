@@ -50,8 +50,8 @@ const hurt = async (cowName) => {
     && (cowName === 'in' ? e.position.x >= o.x + 3 : e.position.x < o.x + 3));
   if (!cow) return null;
   bob.attack(cow); await wait(600);
-  run(`give Bob splash_potion[potion_contents={potion:"minecraft:harming"}] 1`); await wait(400);
-  await bob.equip(bob.inventory.items().find(i => i.name === 'splash_potion'), 'hand');
+  // Put in the hand by the server: on 1.21.1 the bot library cannot read potions.
+  run('item replace entity Bob weapon.mainhand with splash_potion[potion_contents={potion:"minecraft:harming"}]'); await wait(400);
   await bob.lookAt(cow.position.offset(0, 0.3, 0), true); bob.activateItem();
   await wait(1500);
   return cow;
@@ -97,7 +97,8 @@ await wait(8000);
 check('fire does not burn the land', name(3, 0, -6) === 'oak_planks' && name(3, 1, -6) === 'oak_planks');
 check('the cow on the land is still unhurt after the TNT', health(inside) === 10);
 
-// Banned: Bob can't walk in.
+// Banned: Bob can't walk in. The lava goes first: Bob stands beside where it ran.
+run(`fill ${o.x - 8} ${o.y - 1} ${o.z - 5} ${o.x + 2} ${o.y + 1} ${o.z + 12} air replace lava`);
 alice.chat('/land ban Bob'); await wait(600);
 tp('Bob', 1, 0, 1); await wait(600);
 await bob.lookAt(at(10, 1, 1).offset(0.5, 0, 0.5), true);

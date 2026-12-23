@@ -48,3 +48,59 @@ jobs:
           path: |
             paper/build/libs/*.jar
             velocity/build/libs/*.jar
+
+  # Bots play on fresh servers (e2e/ci.sh): Paper 1.21.1, the oldest supported, 1.21.4, 1.21.8, which has dialogs
+  # and 26.1.2, the newest the bots speak. The others are started and their logs checked.
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { server: "1.21.1", bot: "1.21.1", tests: "forms market shop trade orders" }
+          - { server: "1.21.1", bot: "1.21.1", tests: "auction land land-deals land-edges" }
+          - { server: "1.21.4", bot: "1.21.4", tests: "forms market shop trade orders" }
+          - { server: "1.21.4", bot: "1.21.4", tests: "auction land land-deals land-edges" }
+          - { server: "1.21.8", bot: "1.21.8", tests: "forms market shop trade orders" }
+          - { server: "1.21.8", bot: "1.21.8", tests: "auction land land-deals land-edges" }
+          - { server: "26.1.2", bot: "26.1", tests: "forms market shop trade orders" }
+          - { server: "26.1.2", bot: "26.1", tests: "auction land land-deals land-edges" }
+          - { server: "1.21.11", tests: none }
+          - { server: "26.2", tests: none }
+          - { server: "26.3", tests: none }
+          - { server: "purpur-1.21.1", tests: none }
+          - { server: "purpur-26.3", tests: none }
+    name: e2e (${{ matrix.server }}, ${{ matrix.tests == 'none' && 'start only' || matrix.tests }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-jars
+      - name: Install the bots
+        if: matrix.tests != 'none'
+        working-directory: e2e
+        run: npm ci
+      - name: Tests on ${{ matrix.server }}
+        env:
+          SERVER_VERSION: ${{ matrix.server }}
+          BOT_VERSION: ${{ matrix.bot }}
+        run: |
+          if [ "${{ matrix.tests }}" = none ]; then export E2E_TESTS=; else export E2E_TESTS="${{ matrix.tests }}"; fi
+          e2e/ci.sh
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log-${{ matrix.server }}-${{ strategy.job-index }}
+          path: run/e2e/${{ matrix.server }}/*.log

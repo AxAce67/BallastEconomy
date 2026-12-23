@@ -78,7 +78,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
+          # What these servers were made for: on 25, the profiler in Purpur 1.21.1 takes the whole server down.
+          java-version: ${{ contains(matrix.server, '1.21') && '21' || '25' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22

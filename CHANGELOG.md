@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.6 - 2026-12-24
 
 - Land is shown on FeatherMap too, as on BlueMap (`land.feathermap`)
 - Chest shops can be shown on the web map. Owners choose it for each shop, with `/shop map` or when opening it; shops are not shown unless they do. `shops.map: false` turns this off for the whole server

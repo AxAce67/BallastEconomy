@@ -2,12 +2,37 @@ One plugin for money, jobs, trading and land.
 
 You only set targets, such as how much an hour of work should earn. Job pay and land prices are worked out from them. After that, the plugin measures every day what players really earn and how prices move, and tells you when something drifts from its target. It can also correct things by itself.
 
+## How it plays
+
+### Earn money with jobs
+
+![The jobs menu](https://shelf.aki.sh/media/5c993136f72a310523d193716ae37af5231b08b530687736b007ee143245ae24)
+
+Playing earns money in 13 jobs, such as mining, farming, fishing, building and brewing. There are levels, and daily and weekly quests.
+
+### Buy and sell
+
+![Auctions](https://shelf.aki.sh/media/f141ffc75f65b4d0f5db1621501ca8ce24092951ee5f1b35ca261bfeacd5f483)
+
+Buy and sell items on a market (`/ah`), in auctions, with buy orders or in chest shops. Two players can also swap items in a trade window.
+
+![Chest shops](https://shelf.aki.sh/media/b4dc785355e21f1dbdbbdee50a82e201f94401175fdb6236246c31cd78c0f4d2)
+
+### Follow the prices
+
+![The price of an item over time](https://shelf.aki.sh/media/2a9ad015525192bc23852d2eabd70b82cb27e779bc57d41205132fe0b8803895)
+
+The market shows how the price of an item has moved.
+
+### Buy land
+
+![The land menu](https://shelf.aki.sh/media/174884fcb64e5a854fefaf90e50b4de4f637e1cc19c6502f7a87e9afc1f452aa)
+
+Mark out land with a golden shovel and buy it. You can rent it out or sell it, and BlueMap shows it on the map.
+
 ## Features
 
 - Send money with `/pay` and see the richest players with `/baltop`. Every change is recorded
-- Playing earns money in 13 jobs, such as mining, farming, fishing, building and brewing. There are levels, and daily and weekly quests
-- Buy and sell items on a market (`/ah`), in auctions, with buy orders or in chest shops. Two players can also swap items in a trade window
-- Mark out land with a golden shovel and buy it. You can rent it out or sell it, and BlueMap shows it on the map
 - Pay, land prices and fees can move a little towards your targets each day. Changes are recorded and can be undone
 - See your money, the market and your land in a browser. You get in with a link from `/web`, so there are no passwords
 - Several servers can share the same money and land

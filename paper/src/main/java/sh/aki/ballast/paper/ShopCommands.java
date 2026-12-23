@@ -45,6 +45,7 @@ final class ShopCommands {
                                                 IntegerArgumentType.getInteger(c, "amount"),
                                                 StringArgumentType.getString(c, "mode"))))))))
                 .then(Commands.literal("remove").executes(c -> player(c, this::remove)))
+                .then(Commands.literal("map").executes(c -> player(c, this::map)))
                 .then(Commands.literal("list").executes(c -> player(c, p -> list(p, null, true))))
                 .then(Commands.literal("find").executes(c -> player(c, this::find)))
                 .build(), "Chest shops", List.of("shops"));
@@ -57,22 +58,41 @@ final class ShopCommands {
             return;
         }
         plugin.shops().create(p, target(p), hand, amount < 0 ? Math.min(hand.getAmount(), hand.getMaxStackSize())
-                : amount, price, !"buy".equalsIgnoreCase(mode));
+                : amount, price, !"buy".equalsIgnoreCase(mode), false);
     }
 
     private void remove(Player p) {
+        Block b = ownShop(p);
+        if (b != null) {
+            plugin.shops().remove(b);
+            plugin.messages().send(p, "shop.removed");
+        }
+    }
+
+    private void map(Player p) {
+        if (!plugin.shopsOnMap()) {
+            plugin.messages().send(p, "shop.map.disabled");
+            return;
+        }
+        Block b = ownShop(p);
+        if (b != null) {
+            plugin.shops().toggleMap(p, b);
+        }
+    }
+
+    /** The shop looked at, when it is the player's own or they are an admin; otherwise says why not and gives null. */
+    private Block ownShop(Player p) {
         Block b = target(p);
         Shops shops = plugin.shops();
         if (b == null || !shops.isShop(b)) {
             plugin.messages().send(p, "shop.look");
-            return;
+            return null;
         }
         if (!p.getUniqueId().equals(shops.owner(b)) && !p.hasPermission("ballast.admin")) {
             plugin.messages().send(p, "shop.not-yours");
-            return;
+            return null;
         }
-        shops.remove(b);
-        plugin.messages().send(p, "shop.removed");
+        return b;
     }
 
     private void find(Player p) {
@@ -114,6 +134,9 @@ final class ShopCommands {
                                 Placeholder.unparsed("x", Integer.toString(s.x())),
                                 Placeholder.unparsed("y", Integer.toString(s.y())),
                                 Placeholder.unparsed("z", Integer.toString(s.z())))));
+                        if (own && plugin.shopsOnMap()) {
+                            lore.add(MarketMenu.plain(m.get(p, s.onMap() ? "shop.list.map" : "shop.list.no-map")));
+                        }
                         if (here && plugin.shops().settings().teleport()) {
                             lore.add(MarketMenu.plain(m.get(p, "shop.list.go")));
                         }

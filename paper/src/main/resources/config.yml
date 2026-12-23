@@ -103,6 +103,9 @@ shops:
   max-shops: 20
   # Let players go to a shop from /shop list and /shop find (shops on this server only).
   teleport: true
+  # Let owners put their shops on the web map (FeatherMap or BlueMap) with /shop map. Only shops whose owner chose
+  # it are shown. false: no shop is shown, whatever owners chose.
+  map: true
 
 # Land (/land): players buy land and choose who may do what on it.
 land:
@@ -135,6 +138,8 @@ land:
   max-rent-days: 30
   # Draw land on BlueMap, when BlueMap is installed.
   bluemap: true
+  # The same on FeatherMap.
+  feathermap: true
 
 # Keeping the economy on target. Pay and prices start where the targets above put them, and stay there:
 # what players really earn is measured, and admins are told when something is far off. /ballast tune shows it.

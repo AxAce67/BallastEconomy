@@ -20,6 +20,7 @@ Then, from this folder after `npm install`:
     node quests.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
     node signals.mjs /path/to/a/cmds /path/to/b/cmds [velocity port]
     node map.mjs /path/to/cmds [http://127.0.0.1:8100]   # with BlueMap installed
+    node shop-map.mjs /path/to/server /path/to/cmds http://127.0.0.1:8190 [http://127.0.0.1:8100]   # with FeatherMap (and BlueMap), flat world
     node land-more.mjs /path/to/cmds
     node land-late.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db   # flat world
     ./land-tax.sh /path/to/economy.db /path/to/cmds '<restart command>'   # right after land-more

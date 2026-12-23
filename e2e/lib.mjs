@@ -24,7 +24,7 @@ const varint = n => { const out = []; do { let b = n & 0x7f; n >>>= 7; if (n) b 
 
 /**
  * Presses the confirm button of the last dialog, with values for its inputs (strings for text, numbers for
- * sliders). mineflayer 4.39 writes custom_click_action in the pre-1.21.6 shape, so the packet is built here:
+ * sliders, booleans for ticks). mineflayer 4.39 writes custom_click_action in the pre-1.21.6 shape, so the packet is built here:
  * the id, then the payload as length-prefixed network NBT. The packet's number differs between versions.
  */
 const clickId = version => {
@@ -37,7 +37,7 @@ export const confirmDialog = async (bot, inputs = {}) => {
   if (!d) throw new Error('no dialog');
   const action = d.dialog.data.value.yes.value.action.value;
   const value = { ...action.additions.value };
-  for (const [k, v] of Object.entries(inputs)) value[k] = typeof v === 'number' ? { type: 'float', value: v } : { type: 'string', value: v };
+  for (const [k, v] of Object.entries(inputs)) value[k] = typeof v === 'boolean' ? { type: 'byte', value: v ? 1 : 0 } : typeof v === 'number' ? { type: 'float', value: v } : { type: 'string', value: v };
   const named = nbt.writeUncompressed({ type: 'compound', name: '', value }, 'big');
   const tag = Buffer.concat([named.subarray(0, 1), named.subarray(3)]);
   const id = Buffer.from(action.id.value, 'utf8');

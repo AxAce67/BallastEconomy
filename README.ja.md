@@ -26,7 +26,7 @@
 - `/pay` で送金でき、`/baltop` で所持金のランキングを見られます。お金の増減はすべて記録に残ります
 - 採掘、農業、釣り、建築、醸造など 13 種類の仕事があり、遊ぶとお金がもらえます。レベルと、毎日・毎週の依頼もあります
 - アイテムは、取引所（`/ah`）、オークション、買い注文、チェストショップで売り買いできます。2 人で品物を出し合うトレード画面もあります
-- 土地は、金のシャベルで囲って買います。人に貸したり売ったりもでき、BlueMap の地図にも出ます
+- 土地は、金のシャベルで囲って買います。人に貸したり売ったりもでき、FeatherMap や BlueMap の地図にも出ます
 - 報酬、土地の値段、手数料を、目標に近づくように毎日少しずつ動かせます。変えた記録が残り、元に戻せます
 - 所持金、取引所、土地をブラウザで見られます。`/web` のリンクから入るので、パスワードは不要です
 - いくつものサーバーで、同じお金と土地を使えます
@@ -52,7 +52,7 @@
 | `/auction`（`start <開始価格> [時間]`、`bid <番号> <金額>`、`mine`） | `ballast.market` | オークション |
 | `/orders`（`place <値段> <個数>`、`mine`） | `ballast.market` | 買い注文 |
 | `/mail` | `ballast.market` | 受け取りボックス |
-| `/shop`（`create <値段> [個数] [sell\|buy]`、`remove`、`list`、`find`） | `ballast.shop` | チェストショップ |
+| `/shop`（`create <値段> [個数] [sell\|buy]`、`remove`、`map`、`list`、`find`） | `ballast.shop` | チェストショップ |
 | `/trade <プレイヤー>`（`accept`、`deny`） | `ballast.trade` | 2 人でのトレード |
 | `/land`（`claim`、`info`、`list`、`show`、`trust`、`ban`、`tax`、`sell`、`market`、`buy`、`plot`、`rent`、`abandon`） | `ballast.land` | 土地 |
 | `/web`（`logout`） | `ballast.web` | Web ページのログイン用リンク |
@@ -116,7 +116,8 @@
 - **Vault、VaultUnlocked**: 他のプラグインから、Ballast のお金を払ったり受け取ったりできます。どのプラグインが動かしたかも記録に残ります
 - **PlaceholderAPI**: 所持金（`%ballast_balance%`）、順位（`%ballast_rank%`）、仕事のレベルなどを出せます。スコアボードに使っても重くなりません。
   一覧は [docs/placeholders.md](docs/placeholders.md) にあります
-- **BlueMap**: 土地を地図に表示します
+- **FeatherMap、BlueMap**: 土地と、店主が選んだチェストショップを地図に表示します。店主は `/shop map` で出すかどうかを決めます。
+  設定の `shops.map` を `false` にすると、サーバー全体でお店を出さなくなります
 - **Discord**: 高額の送金や売買、オークション、土地の売買、報酬のイベントを知らせます。毎日の調整と物価の動きは、管理者用の別のチャンネルに
   送れます
 
@@ -132,7 +133,7 @@
 
 - Paper 1.21.8 以降、または Purpur などの派生版。Spigot と Folia では動きません
 - Java 21 以降
-- 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
+- 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、FeatherMap、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります
 - Web ページ、Discord への通知、取引所の検索で使う日本語のアイテム名を、Mojang からダウンロードします（約 1 MB、Minecraft のバージョンごとに 1 回）。止めるには `market.japanese-names: false` にします
 - サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします（Velocity では `config.txt` で `enabled=false`）

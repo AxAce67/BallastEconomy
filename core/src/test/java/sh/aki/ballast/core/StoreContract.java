@@ -80,7 +80,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "price_index", "tuning", "tuning_log", "tuning_versions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "shops_on_map", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "price_index", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -1006,7 +1006,18 @@ abstract class StoreContract {
         assertEquals(Status.NOT_ENOUGH, shops.pay(selling, bob, 9, 0));
         assertEquals(Money.of(830), store.account(bob).orElseThrow().balance());
 
+        // On the map only when the owner says so, and only on the shop's own server.
+        assertEquals(List.of(), shops.onMap("s"));
+        shops.onMap(sell, true);
+        shops.onMap(sell, true);
+        shops.onMap(buy, true);
+        shops.onMap(buy, false);
+        assertEquals(List.of(sell), shops.onMap("s").stream().map(Shop::id).toList());
+        assertEquals(true, shops.get(sell).onMap());
+        assertEquals(List.of(), shops.onMap("other"));
+
         shops.delete(sell);
+        assertEquals(List.of(), shops.onMap("s"));
         assertEquals(null, shops.get(sell));
         assertEquals(1, shops.owned(alice).size());
     }

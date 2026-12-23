@@ -36,7 +36,8 @@ import sh.aki.ballast.core.shop.ShopStore;
  */
 final class Shops {
 
-    record Settings(double salesFee, int maxShops, boolean teleport) {
+    /** @param map whether owners may put their shops on the web map */
+    record Settings(double salesFee, int maxShops, boolean teleport, boolean map) {
     }
 
     private final BallastPlugin plugin;
@@ -102,7 +103,7 @@ final class Shops {
             return;
         }
         ItemStack shown = hand.clone();
-        List<DialogInput> inputs = List.of(
+        List<DialogInput> inputs = new ArrayList<>(List.of(
                 DialogInput.singleOption("mode", m.get(player, "shop.create.mode"), List.of(
                         SingleOptionDialogInput.OptionEntry.create("sell", m.get(player, "shop.mode.sell"), true),
                         SingleOptionDialogInput.OptionEntry.create("buy", m.get(player, "shop.mode.buy"), false)))
@@ -110,7 +111,10 @@ final class Shops {
                 DialogInput.numberRange("amount", m.get(player, "shop.create.amount"), 1,
                         shown.getMaxStackSize()).step(1f).initial((float) Math.min(shown.getAmount(),
                         shown.getMaxStackSize())).labelFormat("%s: %s").build(),
-                DialogInput.text("price", m.get(player, "shop.create.price")).maxLength(15).build());
+                DialogInput.text("price", m.get(player, "shop.create.price")).maxLength(15).build()));
+        if (plugin.shopsOnMap()) {
+            inputs.add(DialogInput.bool("map", m.get(player, "shop.create.map")).initial(false).build());
+        }
         plugin.dialogs().form(player, m.get(player, "shop.create.title"), shown, List.of(
                 m.get(player, "shop.create.hint")), inputs, m.get(player, "shop.create.confirm"),
                 m.get(player, "cancel"), r -> {
@@ -122,11 +126,12 @@ final class Shops {
                     }
                     create(player, chest, shown, amount == null ? 1
                             : Math.clamp(Math.round(amount), 1, shown.getMaxStackSize()), price,
-                            !"buy".equals(r.getText("mode")));
+                            !"buy".equals(r.getText("mode")), Boolean.TRUE.equals(r.getBoolean("map")));
                 });
     }
 
-    void create(Player player, Block chest, ItemStack template, int amount, long price, boolean selling) {
+    void create(Player player, Block chest, ItemStack template, int amount, long price, boolean selling,
+            boolean onMap) {
         Messages m = plugin.messages();
         if (!checkChest(player, chest)) {
             return;
@@ -143,6 +148,9 @@ final class Shops {
             long id = store.create(owner, plugin.serverName(), at.getWorld().getName(), at.getBlockX(),
                     at.getBlockY(), at.getBlockZ(), Items.encode(item), Items.key(item), Items.name(item), amount,
                     Money.of(price), selling);
+            if (onMap && plugin.shopsOnMap()) {
+                store.onMap(id, true);
+            }
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!(chest.getState() instanceof Chest state) || isShop(chest)) {
                     plugin.accounts().async(() -> store.delete(id), () -> { });
@@ -156,6 +164,9 @@ final class Shops {
                     Shop shop = store.get(id);
                     Bukkit.getScheduler().runTask(plugin, () -> refreshDisplay(chest, shop));
                 }, () -> { });
+                if (onMap) {
+                    plugin.redrawMap();
+                }
                 m.send(player, "shop.created", Placeholder.component("item", Items.shown(item)),
                         Placeholder.unparsed("count", Integer.toString(amount)),
                         Placeholder.unparsed("price", plugin.accounts().format(Money.of(price))));
@@ -175,7 +186,29 @@ final class Shops {
             t.getPersistentDataContainer().remove(ownerKey);
             t.update();
         }
-        plugin.accounts().async(() -> store.delete(id), () -> { });
+        plugin.accounts().async(() -> {
+            Shop shop = store.get(id);
+            store.delete(id);
+            if (shop != null && shop.onMap()) {
+                plugin.onMain(plugin::redrawMap);
+            }
+        }, () -> { });
+    }
+
+    /** Puts the shop on this chest on the web map, or takes it off when it is there. */
+    void toggleMap(Player player, Block chest) {
+        Messages m = plugin.messages();
+        long id = shopId(chest);
+        plugin.accounts().async(() -> {
+            Shop shop = store.get(id);
+            if (shop == null) {
+                m.send(player, "shop.gone");
+                return;
+            }
+            store.onMap(id, !shop.onMap());
+            m.send(player, shop.onMap() ? "shop.map.off" : "shop.map.on");
+            plugin.onMain(plugin::redrawMap);
+        }, () -> m.send(player, "error"));
     }
 
     private boolean checkChest(Player player, Block chest) {

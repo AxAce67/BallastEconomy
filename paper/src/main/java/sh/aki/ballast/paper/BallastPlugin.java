@@ -65,8 +65,8 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Signals signals;
     private volatile WebStore webStore;
     private Web web;
-    /** Typed as Object so this class loads without BlueMap. */
-    private Object landMap;
+    /** Null when no web map is installed. */
+    private volatile WorldMap map;
     private volatile Quests quests;
     private volatile Auctions auctions;
     private volatile Orders orders;
@@ -247,13 +247,8 @@ public final class BallastPlugin extends JavaPlugin {
             pm.registerEvents(guard, this);
             guard.guardGolems();
             getServer().getScheduler().runTaskTimer(this, land::draw, 20, 10);
-            if (pm.getPlugin("BlueMap") != null && getConfig().getBoolean("land.bluemap", true)) {
-                LandMap map = new LandMap(this, land);
-                map.start();
-                landMap = map;
-                getLogger().info("Showing land on BlueMap.");
-            }
         }
+        startMap();
         trades = new Trades(this);
         pm.registerEvents(trades, this);
         if (jobs != null) {
@@ -263,6 +258,36 @@ public final class BallastPlugin extends JavaPlugin {
             if (quests != null) {
                 Bukkit.getScheduler().runTaskTimer(this, quests::tick, 1200, 1200);
             }
+        }
+    }
+
+    /** Land and shops on the web maps that are installed. */
+    private void startMap() {
+        if (land == null && shops == null) {
+            return;
+        }
+        WorldMap m = new WorldMap(this);
+        if (getServer().getPluginManager().isPluginEnabled("BlueMap")) {
+            m.add(new BlueMapView(this, m::update), getConfig().getBoolean("land.bluemap", true));
+        }
+        if (getServer().getPluginManager().isPluginEnabled("FeatherMap")) {
+            m.add(new FeatherMapView(this), getConfig().getBoolean("land.feathermap", true));
+        }
+        if (!m.isEmpty()) {
+            m.start();
+            map = m;
+        }
+    }
+
+    /** Whether owners may put their shops on a web map here. */
+    boolean shopsOnMap() {
+        return map != null && shops != null && shops.settings().map();
+    }
+
+    void redrawMap() {
+        WorldMap m = map;
+        if (m != null) {
+            m.update();
         }
     }
 
@@ -352,7 +377,7 @@ public final class BallastPlugin extends JavaPlugin {
         if (signals != null) {
             signals.close();
         }
-        if (landMap instanceof LandMap map) {
+        if (map != null) {
             map.stop();
         }
         if (trades != null) {
@@ -400,6 +425,7 @@ public final class BallastPlugin extends JavaPlugin {
             startDiscord();
             if (shops != null) {
                 shops.settings(settings.shops());
+                redrawMap();
             }
             if (land != null) {
                 land.settings(settings.land());

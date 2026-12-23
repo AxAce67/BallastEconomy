@@ -26,7 +26,7 @@ You only set targets, such as how much an hour of work should earn. Job pay and 
 - Send money with `/pay` and see the richest players with `/baltop`. Every change is recorded
 - Playing earns money in 13 jobs, such as mining, farming, fishing, building and brewing. There are levels, and daily and weekly quests
 - Buy and sell items on a market (`/ah`), in auctions, with buy orders or in chest shops. Two players can also swap items in a trade window
-- Mark out land with a golden shovel and buy it. You can rent it out or sell it, and BlueMap shows it on the map
+- Mark out land with a golden shovel and buy it. You can rent it out or sell it, and it shows on the FeatherMap or BlueMap web map
 - Pay, land prices and fees can move a little towards your targets each day. Changes are recorded and can be undone
 - See your money, the market and your land in a browser. You get in with a link from `/web`, so there are no passwords
 - Several servers can share the same money and land
@@ -52,7 +52,7 @@ If you used another economy plugin before, `/ballast import <plugin>` shows what
 | `/auction` (`start <price> [hours]`, `bid <id> <amount>`, `mine`) | `ballast.market` | Auctions |
 | `/orders` (`place <price> <quantity>`, `mine`) | `ballast.market` | Buy orders |
 | `/mail` | `ballast.market` | Items waiting for you |
-| `/shop` (`create <price> [amount] [sell\|buy]`, `remove`, `list`, `find`) | `ballast.shop` | Chest shops |
+| `/shop` (`create <price> [amount] [sell\|buy]`, `remove`, `map`, `list`, `find`) | `ballast.shop` | Chest shops |
 | `/trade <player>` (`accept`, `deny`) | `ballast.trade` | Trade face to face |
 | `/land` (`claim`, `info`, `list`, `show`, `trust`, `ban`, `tax`, `sell`, `market`, `buy`, `plot`, `rent`, `abandon`) | `ballast.land` | Land |
 | `/web` (`logout`) | `ballast.web` | A sign-in link for the web pages |
@@ -106,7 +106,8 @@ Setup and how to check it: [docs/multi-server.md](docs/multi-server.md) (Japanes
 - Vault / VaultUnlocked: other plugins pay and charge through Ballast; each change is recorded with the plugin's name
 - PlaceholderAPI: `%ballast_balance%`, `%ballast_rank%`, `%ballast_top_1_name%`, job levels and more, answered
   from memory so scoreboards cost nothing. The list: [docs/placeholders.md](docs/placeholders.md) (Japanese)
-- BlueMap: land is drawn on the map
+- FeatherMap, BlueMap: land is drawn on the map, and the chest shops whose owners chose it with `/shop map`.
+  `shops.map: false` keeps every shop off the map
 - Discord: big payments and sales, auctions, land deals and pay events through a webhook; the daily tuning and
   price moves to a second one for admins. `/ballast discord test` checks the setup.
 
@@ -123,7 +124,7 @@ Setup and how to check it: [docs/multi-server.md](docs/multi-server.md) (Japanes
 
 - Paper 1.21.8 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
 - Java 21 or newer
-- Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
+- Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, FeatherMap, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player
 - Downloads the Japanese item names from Mojang once per Minecraft version (about 1 MB), for the web pages, Discord and market search. To turn it off, set `market.japanese-names: false`
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml` (on Velocity, `enabled=false` in `config.txt`)

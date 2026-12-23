@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Land is shown on FeatherMap too, as on BlueMap (`land.feathermap`)
+- Chest shops can be shown on the web map. Owners choose it for each shop, with `/shop map` or when opening it; shops are not shown unless they do. `shops.map: false` turns this off for the whole server
+
 ## 0.1.5 - 2026-12-23
 
 - Time the server was stopped (an hour or more) no longer counts for land tax and rents. Before, land could be let go soon after a long stop. Stops are measured from this version on

@@ -8,7 +8,12 @@ repositories {
     maven("https://repo.extendedclip.com/releases/") { content { includeGroup("me.clip") } }
 }
 
+// FeatherMap's API, copied from github.com/AxAce67/FeatherMap: only to compile against, never put in the jar.
+val feathermapApi: SourceSet by sourceSets.creating
+
 dependencies {
+    "feathermapApiCompileOnly"("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
+    compileOnly(feathermapApi.output)
     // Oldest supported API: 1.21.8 has the dialogs used for amounts and confirmations.
     compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
     // Downloaded by Paper at startup (plugin.yml libraries). Paper ships the SQLite and MySQL drivers itself.

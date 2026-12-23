@@ -28,7 +28,7 @@
 
 ![土地のメニュー](https://shelf.aki.sh/media/174884fcb64e5a854fefaf90e50b4de4f637e1cc19c6502f7a87e9afc1f452aa)
 
-土地は、金のシャベルで囲って買います。人に貸したり売ったりもでき、BlueMap の地図にも出ます。
+土地は、金のシャベルで囲って買います。人に貸したり売ったりもでき、FeatherMap や BlueMap の地図にも出ます。
 
 ## できること
 
@@ -65,7 +65,7 @@
 
 - Paper 1.21.8 以降、または Purpur などの派生版。Spigot と Folia では動きません
 - Java 21 以降
-- 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、BlueMap、MySQL / PostgreSQL、Redis、Velocity
+- 連携できるもの（なくても動きます）: Vault / VaultUnlocked（他のプラグインとお金をやりとりする）、PlaceholderAPI、FeatherMap、BlueMap、MySQL / PostgreSQL、Redis、Velocity
 - メッセージは日本語と英語。プレイヤーごとに切り替わります
 - Web ページ、Discord への通知、取引所の検索で使う日本語のアイテム名を、Mojang からダウンロードします（約 1 MB、Minecraft のバージョンごとに 1 回）。止めるには `market.japanese-names: false` にします
 - サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします（Velocity では `config.txt` で `enabled=false`）

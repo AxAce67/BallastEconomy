@@ -23,11 +23,13 @@ public final class ShopStore {
     private final EconomyStore store;
     private final String shops;
     private final String accounts;
+    private final String shown;
 
     public ShopStore(EconomyStore store) {
         this.store = store;
         this.shops = store.table("shops");
         this.accounts = store.table("accounts");
+        this.shown = store.table("shops_on_map");
     }
 
     public void migrate() throws SQLException {
@@ -50,6 +52,8 @@ public final class ShopStore {
                         p + "shops_owner (owner)",
                         p + "shops_key (item_key)",
                         p + "shops_place (server, world, x, y, z)");
+                // Its own table, so databases of earlier versions need no new column.
+                store.dialect().createTable(s, shown, "id BIGINT NOT NULL PRIMARY KEY");
             }
             return true;
         }, ok -> true);
@@ -87,9 +91,37 @@ public final class ShopStore {
         store.transaction(tx -> {
             try (PreparedStatement p = tx.connection().prepareStatement("DELETE FROM " + shops + " WHERE id = ?")) {
                 p.setLong(1, id);
-                return p.executeUpdate();
+                p.executeUpdate();
             }
+            return hide(tx.connection(), id);
         }, n -> true);
+    }
+
+    /** Puts a shop on the web map or takes it off. */
+    public void onMap(long id, boolean on) throws SQLException {
+        store.transaction(tx -> {
+            int n = hide(tx.connection(), id);
+            if (on) {
+                try (PreparedStatement p = tx.connection().prepareStatement("INSERT INTO " + shown
+                        + " (id) VALUES (?)")) {
+                    p.setLong(1, id);
+                    n = p.executeUpdate();
+                }
+            }
+            return n;
+        }, n -> true);
+    }
+
+    private int hide(Connection c, long id) throws SQLException {
+        try (PreparedStatement p = c.prepareStatement("DELETE FROM " + shown + " WHERE id = ?")) {
+            p.setLong(1, id);
+            return p.executeUpdate();
+        }
+    }
+
+    /** This server's shops whose owners want them on the map. */
+    public List<Shop> onMap(String server) throws SQLException {
+        return query(" WHERE s.server = ? AND m.id IS NOT NULL ORDER BY s.id", p -> p.setString(1, server));
     }
 
     public Shop get(long id) throws SQLException {
@@ -140,7 +172,8 @@ public final class ShopStore {
 
     private List<Shop> query(String where, Binder binder) throws SQLException {
         String sql = "SELECT s.id, s.owner, a.name, s.server, s.world, s.x, s.y, s.z, s.item, s.item_key, s.item_name,"
-                + " s.amount, s.price, s.selling FROM " + shops + " s LEFT JOIN " + accounts + " a ON a.id = s.owner"
+                + " s.amount, s.price, s.selling, m.id FROM " + shops + " s LEFT JOIN " + accounts + " a ON a.id = s.owner"
+                + " LEFT JOIN " + shown + " m ON m.id = s.id"
                 + where;
         List<Shop> out = new ArrayList<>();
         try (Connection c = store.connection(); PreparedStatement p = c.prepareStatement(sql)) {
@@ -149,7 +182,8 @@ public final class ShopStore {
                 while (r.next()) {
                     out.add(new Shop(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4),
                             r.getString(5), r.getInt(6), r.getInt(7), r.getInt(8), r.getString(9), r.getString(10),
-                            r.getString(11), r.getInt(12), Money.of(r.getLong(13)), r.getInt(14) == 1));
+                            r.getString(11), r.getInt(12), Money.of(r.getLong(13)), r.getInt(14) == 1,
+                            r.getObject(15) != null));
                 }
             }
         }

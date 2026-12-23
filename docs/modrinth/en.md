@@ -28,7 +28,7 @@ The market shows how the price of an item has moved.
 
 ![The land menu](https://shelf.aki.sh/media/174884fcb64e5a854fefaf90e50b4de4f637e1cc19c6502f7a87e9afc1f452aa)
 
-Mark out land with a golden shovel and buy it. You can rent it out or sell it, and BlueMap shows it on the map.
+Mark out land with a golden shovel and buy it. You can rent it out or sell it, and it shows on the FeatherMap or BlueMap web map.
 
 ## Features
 
@@ -65,7 +65,7 @@ All commands, permissions and settings are in the [README](https://github.com/Ax
 
 - Paper 1.21.8 or newer, or a fork such as Purpur. It does not run on Spigot or Folia
 - Java 21 or newer
-- Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, BlueMap, MySQL / PostgreSQL, Redis, Velocity
+- Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, FeatherMap, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player
 - Downloads the Japanese item names from Mojang once per Minecraft version (about 1 MB), for the web pages, Discord and market search. To turn it off, set `market.japanese-names: false`
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml` (on Velocity, `enabled=false` in `config.txt`)

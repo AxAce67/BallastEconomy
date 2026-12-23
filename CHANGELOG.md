@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.5 - 2026-12-23
 
 - Time the server was stopped (an hour or more) no longer counts for land tax and rents. Before, land could be let go soon after a long stop. Stops are measured from this version on
 - Fixed: after selling land, a menu that was still open could change the buyer's settings, and a tax form pay tax with the buyer's money

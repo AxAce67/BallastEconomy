@@ -29,6 +29,7 @@ Then, from this folder after `npm install`:
     node load.mjs /path/to/server-a /path/to/server-b 30 120   # two servers on PostgreSQL; ms between payments optional
     node placeholders.mjs /path/to/cmds /path/to/out.log   # with PlaceholderAPI installed
     node discord.mjs /path/to/cmds /path/to/posts.jsonl   # against a stand-in webhook on 127.0.0.1
+    BOT_VERSION=1.21.11 node holes.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db   # 1.21.9 or newer, flat world
     node auction.mjs /path/to/cmds /path/to/plugins/BallastEconomy/economy.db
 
 Start each from a fresh world and database. `auction.mjs` ends the auction early by editing the SQLite

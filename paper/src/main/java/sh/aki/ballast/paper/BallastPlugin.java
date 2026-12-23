@@ -243,7 +243,9 @@ public final class BallastPlugin extends JavaPlugin {
             pm.registerEvents(new ShopListener(this, shops), this);
         }
         if (land != null) {
-            pm.registerEvents(new LandListener(this, land), this);
+            LandListener guard = new LandListener(this, land);
+            pm.registerEvents(guard, this);
+            guard.guardGolems();
             getServer().getScheduler().runTaskTimer(this, land::draw, 20, 10);
             if (pm.getPlugin("BlueMap") != null && getConfig().getBoolean("land.bluemap", true)) {
                 LandMap map = new LandMap(this, land);

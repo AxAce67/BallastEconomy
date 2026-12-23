@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Fixed: sand, red sand and gravel placed in the air paid the digger job again after they fell
+- Fixed: on Minecraft 1.21.9 and newer, strangers could take items from shelves on someone's land
+- Fixed: on Minecraft 1.21.9 and newer, copper golems from outside carried items off someone's land
+- Fixed: a wither could destroy chest shops
+
 ## 0.1.3 - 2026-12-23
 
 - Messages, the price chart and `/ballast history` name items in the language of your game instead of always in English

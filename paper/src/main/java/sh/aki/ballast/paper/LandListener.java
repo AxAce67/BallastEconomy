@@ -1,6 +1,7 @@
 package sh.aki.ballast.paper;
 
 import io.papermc.paper.event.player.PlayerOpenSignEvent;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,7 +13,6 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
-import org.bukkit.block.Container;
 import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.Switch;
 import org.bukkit.entity.AbstractVillager;
@@ -34,6 +34,7 @@ import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventException;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -54,6 +55,7 @@ import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
@@ -286,7 +288,8 @@ final class LandListener implements Listener {
             return null; // Sneaking with an item places it instead: BlockPlaceEvent decides.
         }
         BlockState state = b.getState(false);
-        if (state instanceof Container || t == Material.JUKEBOX || t == Material.LECTERN
+        // Shelves (1.21.9) hold items without being containers.
+        if (state instanceof InventoryHolder || t == Material.JUKEBOX || t == Material.LECTERN
                 || t == Material.CHISELED_BOOKSHELF || t == Material.DECORATED_POT) {
             return Flag.CONTAINERS;
         }
@@ -311,7 +314,8 @@ final class LandListener implements Listener {
         }
         if (t == Material.SWEET_BERRY_BUSH || t == Material.CAVE_VINES || t == Material.CAVE_VINES_PLANT
                 || t == Material.BEEHIVE || t == Material.BEE_NEST || t == Material.PUMPKIN
-                || t == Material.DRAGON_EGG || t == Material.REDSTONE_WIRE || t == Material.SPAWNER) {
+                || t == Material.DRAGON_EGG || t == Material.REDSTONE_WIRE || t == Material.SPAWNER
+                || t.name().endsWith("COPPER_GOLEM_STATUE")) {
             return Flag.BUILD;
         }
         return null;
@@ -753,6 +757,38 @@ final class LandListener implements Listener {
         if (c != null && !c.has(Option.MOB_GRIEF) && !(who instanceof Player)) {
             e.setCancelled(true);
         }
+    }
+
+    /**
+     * Copper golems (1.21.9) carry items between chests: only within the land they stand on, or off any land. The
+     * event is newer than the oldest server this runs on, so it is looked up by name.
+     */
+    void guardGolems() {
+        Class<? extends EntityEvent> type;
+        Method block;
+        Method allow;
+        try {
+            type = Class.forName("io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent")
+                    .asSubclass(EntityEvent.class);
+            block = type.getMethod("getBlock");
+            allow = type.getMethod("setAllowed", boolean.class);
+        } catch (ReflectiveOperationException e) {
+            return;
+        }
+        plugin.getServer().getPluginManager().registerEvent(type, this, EventPriority.HIGH, (l, e) -> {
+            if (!type.isInstance(e)) {
+                return;
+            }
+            try {
+                Claim stands = land.at(type.cast(e).getEntity().getLocation());
+                Claim chest = at((Block) block.invoke(e));
+                if (stands != chest && !same(stands, chest)) {
+                    allow.invoke(e, false);
+                }
+            } catch (ReflectiveOperationException x) {
+                throw new EventException(x);
+            }
+        }, plugin);
     }
 
     /** Splash potions from players: no effect on players where PvP is off, nor on creatures they may not touch. */

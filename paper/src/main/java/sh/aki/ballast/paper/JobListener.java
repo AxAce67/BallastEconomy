@@ -13,6 +13,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -27,6 +28,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityBreedEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityTameEvent;
@@ -56,6 +58,8 @@ final class JobListener implements Listener {
     private final JobService jobs;
     private final PlacedBlocks placed;
     private final NamespacedKey explored;
+    /** On falling sand and the like that a player had placed. */
+    private final NamespacedKey fell;
     private final Map<Location, UUID> brewers = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Location, UUID> eldest) {
@@ -75,6 +79,7 @@ final class JobListener implements Listener {
         this.jobs = jobs;
         this.placed = new PlacedBlocks(plugin);
         this.explored = new NamespacedKey(plugin, "explored");
+        this.fell = new NamespacedKey(plugin, "placed");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -132,6 +137,21 @@ final class JobListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     void onPistonIn(BlockPistonRetractEvent event) {
         placed.moved(event.getBlocks(), event.getDirection());
+    }
+
+    /** Sand and gravel take the mark with them when they fall, or placing them in the air would make money. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void onFall(EntityChangeBlockEvent event) {
+        if (!(event.getEntity() instanceof FallingBlock falling)) {
+            return;
+        }
+        PersistentDataContainer data = falling.getPersistentDataContainer();
+        if (data.has(fell)) {
+            placed.mark(event.getBlock());
+        } else if (event.getBlock().getType() == falling.getBlockData().getMaterial()
+                && placed.unmark(event.getBlock())) {
+            data.set(fell, PersistentDataType.BYTE, (byte) 1);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

@@ -13,6 +13,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -77,6 +78,15 @@ final class ShopListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     void onExplode(BlockExplodeEvent event) {
         event.blockList().removeIf(shops::isShop);
+    }
+
+    /** A wither breaks blocks without an explosion. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    void onChange(EntityChangeBlockEvent event) {
+        Material type = event.getBlock().getType();
+        if ((type == Material.CHEST || type == Material.TRAPPED_CHEST) && shops.isShop(event.getBlock())) {
+            event.setCancelled(true);
+        }
     }
 
     /** Hoppers and the like cannot take goods out of a shop. Putting them in is fine. */

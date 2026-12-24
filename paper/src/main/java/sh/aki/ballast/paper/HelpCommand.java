@@ -59,7 +59,7 @@ final class HelpCommand {
             topic("trade", p -> true, lines("ballast.trade", "ask")),
             topic("land", p -> p.land() != null, lines("ballast.land", "open", "claim", "show", "list", "trust", "ban",
                     "tax", "sell", "market", "plot", "rent", "abandon")),
-            topic("web", HelpCommand::webPages, lines("ballast.web", "open")),
+            topic("web", p -> p.webUrl() != null, lines("ballast.web", "open")),
             topic("admin", p -> true, List.of(
                     line("change", "ballast.admin"),
                     line("history", "ballast.admin"),
@@ -118,13 +118,6 @@ final class HelpCommand {
     private List<Line> visible(CommandSender to, Topic topic) {
         return !topic.on().test(plugin) ? List.of() : topic.lines().stream()
                 .filter(l -> to.hasPermission(l.permission()) && l.on().test(plugin)).toList();
-    }
-
-    /** Whether there are web pages: here, or on another server whose address an admin has set. */
-    private static boolean webPages(BallastPlugin plugin) {
-        String url = plugin.getConfig().getString("web.url", "").trim();
-        return !url.isEmpty() && (plugin.getConfig().getBoolean("web.enabled", false)
-                || !url.equals("http://localhost:8130"));
     }
 
     /** Every message the help uses. */

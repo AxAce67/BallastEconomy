@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -307,19 +309,40 @@ public final class BallastPlugin extends JavaPlugin {
         getLogger().info("Placeholders: %ballast_...% for PlaceholderAPI.");
     }
 
+    /** Starts, stops or moves the web pages to match the settings; leaves them alone if nothing about them changed. */
     private void startWeb() {
-        if (!getConfig().getBoolean("web.enabled", false)) {
-            return;
-        }
-        Web.Settings ws = new Web.Settings(true, getConfig().getString("web.bind", "127.0.0.1"),
-                getConfig().getInt("web.port", 8130), getConfig().getString("web.url", ""));
-        try {
-            web = new Web(this, webStore, ws);
-            web.start();
-        } catch (IOException e) {
-            getLogger().log(Level.SEVERE, "Could not start the web pages on port " + ws.port(), e);
+        Web.Settings ws = new Web.Settings(getConfig().getBoolean("web.enabled", false),
+                getConfig().getString("web.bind", "127.0.0.1"), getConfig().getInt("web.port", 8130),
+                getConfig().getString("web.url", "").trim());
+        if (web != null) {
+            if (web.settings().equals(ws)) {
+                return;
+            }
+            web.stop();
             web = null;
         }
+        if (!ws.enabled()) {
+            return;
+        }
+        try {
+            Web w = new Web(this, webStore, ws);
+            w.start();
+            web = w;
+        } catch (IOException | IllegalArgumentException e) { // the second for a port out of range
+            getLogger().warning("The web pages did not start on port " + ws.port() + ": " + e.getMessage());
+        }
+    }
+
+    /** Whether web pages are turned on here but could not start. */
+    boolean webFailed() {
+        return web == null && getConfig().getBoolean("web.enabled", false);
+    }
+
+    /** The address of the web pages, here or on another server whose address an admin has set; null if there are none. */
+    String webUrl() {
+        String url = getConfig().getString("web.url", "").trim();
+        boolean there = getConfig().getBoolean("web.enabled", false) ? web != null : !url.equals("http://localhost:8130");
+        return url.isEmpty() || !there ? null : url;
     }
 
     private void registerCommands(Commands registrar) {
@@ -415,6 +438,10 @@ public final class BallastPlugin extends JavaPlugin {
     /** Reads the currency and messages again. Database settings need a restart. */
     boolean reload() {
         try {
+            // Read once by itself: Bukkit takes a file with a mistake in it for an empty one, and everything would
+            // go back to the defaults.
+            saveDefaultConfig();
+            new YamlConfiguration().load(new File(getDataFolder(), "config.yml"));
             reloadConfig();
             PluginSettings settings = PluginSettings.load(getConfig(), getDataFolder().toPath());
             messages = Messages.load(this, settings.language());
@@ -426,6 +453,7 @@ public final class BallastPlugin extends JavaPlugin {
                 death.settings(DeathListener.Settings.of(getConfig()));
             }
             startDiscord();
+            startWeb();
             if (shops != null) {
                 shops.settings(settings.shops());
                 redrawMap();
@@ -450,6 +478,9 @@ public final class BallastPlugin extends JavaPlugin {
                         settings.hourlyIncome());
             }
             return true;
+        } catch (InvalidConfigurationException e) {
+            getLogger().warning("Settings not reloaded: " + e.getMessage());
+            return false;
         } catch (Exception e) {
             getLogger().log(Level.SEVERE, "Could not reload config.yml", e);
             return false;

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 - 2026-12-25
+
+- `/ballast reload` applies the settings of the web pages too: they start, stop or move to another port without a restart
+- Fixed: `/web` gave a link that did not open when the web pages were off
+- Fixed: `/ballast reload` with a mistake in `config.yml` put every setting back to its default. Now the settings stay as they were, and the console says where the mistake is
+
 ## 0.2.0 - 2026-12-24
 
 - New look for the chat: a mark shows at a glance whether something worked, lists are easier to read, and what to do next can be clicked (`[Take it]`, `[Buy]`, `[See them]`)

@@ -105,7 +105,7 @@ Vault を入れて、サーバーを再起動してください。コンソー�
 
 ### Web ページが開かない
 
-初期設定ではオフです。`web.enabled` を `true` にして、サーバーを再起動してください。`/ballast reload` では始まりません。
+初期設定ではオフです。`web.enabled` を `true` にして、`/ballast reload` を実行してください。
 
 最初は、サーバーと同じパソコンからしか開けません。プレイヤーに公開する手順は [GitHub](https://github.com/AxAce67/BallastEconomy/blob/main/docs/https.md) にあります。
 

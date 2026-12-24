@@ -10,7 +10,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN_JAR="$(ls "$ROOT"/paper/build/libs/BallastEconomy-Paper-*.jar 2>/dev/null | head -1)"
+PLUGIN_JAR="$(ls -t "$ROOT"/paper/build/libs/BallastEconomy-Paper-*.jar 2>/dev/null | head -1)"
 [ -n "$PLUGIN_JAR" ] || { echo "Build first: ./gradlew build"; exit 2; }
 SERVER_VERSION="${SERVER_VERSION:-1.21.1}"
 export BOT_VERSION="${BOT_VERSION:-1.21.1}"
@@ -19,7 +19,7 @@ DIR="$ROOT/run/e2e/$SERVER_VERSION"
 UA="BallastEconomy-e2e"
 JAVA="${JAVA:-java}"
 # E2E_TESTS="forms shop" runs only those; E2E_TESTS= (empty) none.
-read -ra TESTS <<<"${E2E_TESTS-help forms market shop trade orders auction land land-deals land-edges}"
+read -ra TESTS <<<"${E2E_TESTS-help web forms market shop trade orders auction land land-deals land-edges}"
 LIMIT="$(command -v timeout >/dev/null && echo "timeout 300")"
 
 get() { curl -fsSL --retry 3 --retry-all-errors -A "$UA" "$@"; }

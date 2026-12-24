@@ -40,8 +40,8 @@ final class WebCommand {
     }
 
     private void link(Player p) {
-        String url = plugin.getConfig().getString("web.url", "").trim();
-        if (url.isEmpty()) {
+        String url = plugin.webUrl();
+        if (url == null) {
             plugin.messages().send(p, "web.off");
             return;
         }

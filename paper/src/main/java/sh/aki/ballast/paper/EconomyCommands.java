@@ -191,8 +191,11 @@ final class EconomyCommands {
     private void reload(CommandSender sender) {
         if (plugin.reload()) {
             messages().send(sender, "reloaded");
+            if (plugin.webFailed()) {
+                messages().send(sender, "web.failed");
+            }
         } else {
-            messages().send(sender, "error");
+            messages().send(sender, "reload-failed");
         }
     }
 

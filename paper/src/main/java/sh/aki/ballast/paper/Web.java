@@ -58,6 +58,10 @@ final class Web {
         return store;
     }
 
+    Settings settings() {
+        return settings;
+    }
+
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress(settings.bind(), settings.port()), 32);
         threads = Executors.newFixedThreadPool(4, r -> {

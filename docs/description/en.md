@@ -105,7 +105,7 @@ By default, land has to be at least 5 blocks wide and at most 40000 blocks in ar
 
 ### The web page does not open
 
-It is off by default. Set `web.enabled` to `true` and restart the server. `/ballast reload` does not start it.
+It is off by default. Set `web.enabled` to `true` and run `/ballast reload`.
 
 At first it can only be opened on the server's own computer. How to share it with players is explained on [GitHub](https://github.com/AxAce67/BallastEconomy/blob/main/docs/https.md).
 

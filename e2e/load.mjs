@@ -28,7 +28,7 @@ const join = (name, srv) => new Promise((ok, fail) => {
   b.on('error', () => {});
   b.on('kicked', r => { kicked++; console.log(`${name} kicked: ${JSON.stringify(r).slice(0, 80)}`); });
   b.on('messagestr', t => {
-    const m = t.match(/^Received (.+?) from (\w+)\.$/);
+    const m = t.match(/^✔ Received (.+?) from (\w+)$/);
     if (m) {
       const q = pending.get(m[2] + '>' + name);
       const at = q && q.shift();
@@ -37,7 +37,7 @@ const join = (name, srv) => new Promise((ok, fail) => {
         const from = bots.find(x => x.name === m[2]);
         lat[from && from.srv === srv ? 'same' : 'cross'].push(Date.now() - at);
       }
-    } else if (/^Sent /.test(t)) done++;
+    } else if (/^✔ Sent /.test(t)) done++;
     else if (/don't have enough|went wrong|error/i.test(t)) failed++;
     else { if (/joined the game|left the game/.test(t)) return; const k = t.replace(/\d[\d,]*/g, '#').slice(0, 80); other.set(k, (other.get(k) || 0) + 1); }
   });

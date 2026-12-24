@@ -11,6 +11,7 @@ import io.papermc.paper.command.brigadier.Commands;
 import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -83,7 +84,9 @@ final class TuneCommands {
                 .then(Commands.literal("log").executes(c -> run(c, s -> work(s, t -> {
                     msg(s, "tune.log.title");
                     SimpleDateFormat f = new SimpleDateFormat("MM/dd HH:mm");
-                    for (LogEntry e : t.store().log(15)) {
+                    List<LogEntry> entries = t.store().log(15);
+                    if (entries.isEmpty()) msg(s, "tune.none");
+                    for (LogEntry e : entries) {
                         msg(s, "tune.log.line", Placeholder.unparsed("at", f.format(new Date(e.at()))),
                                 Placeholder.unparsed("key", e.key()), Placeholder.unparsed("kind", e.kind()),
                                 Placeholder.unparsed("before", fmt(e.before())),
@@ -94,7 +97,9 @@ final class TuneCommands {
                 .then(Commands.literal("versions").executes(c -> run(c, s -> work(s, t -> {
                     msg(s, "tune.versions.title");
                     SimpleDateFormat f = new SimpleDateFormat("yyyy/MM/dd HH:mm");
-                    for (Version v : t.store().versions(10)) {
+                    List<Version> versions = t.store().versions(10);
+                    if (versions.isEmpty()) msg(s, "tune.none");
+                    for (Version v : versions) {
                         StringBuilder values = new StringBuilder();
                         v.values().forEach((k, x) -> values.append(k).append(" ×").append(fmt(x)).append("  "));
                         msg(s, "tune.versions.line", Placeholder.unparsed("id", Long.toString(v.id())),
@@ -125,7 +130,8 @@ final class TuneCommands {
                 String mode = plugin.messages().raw(plugin.messages().language(s), "tune.mode."
                         + k.mode().name().toLowerCase(Locale.ROOT));
                 if (r.key().equals(Tuner.FEES)) {
-                    msg(s, !r.enough() ? "tune.status.fees-little" : "tune.status.fees",
+                    msg(s, r.enough() ? "tune.status.fees"
+                                    : r.minutes() < settings.minSales() ? "tune.status.fees-little" : "tune.status.fees-new",
                             Placeholder.unparsed("what", what), Placeholder.unparsed("value", fmt(k.value())),
                             Placeholder.unparsed("mode", mode),
                             Placeholder.unparsed("prices", String.format(Locale.ROOT, "%+.1f%%", r.measured())),

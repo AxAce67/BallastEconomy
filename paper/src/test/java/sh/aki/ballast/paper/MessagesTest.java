@@ -10,9 +10,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 
 class MessagesTest {
@@ -49,6 +53,34 @@ class MessagesTest {
             assertTrue(patterns.contains("*_log"));
             List<String> names = keys("en");
             assertEquals(List.of(), patterns.stream().filter(p -> !names.contains("jobs.target." + p)).toList());
+        }
+    }
+
+    /** The console shows a command it cannot click, and no marks that its font may lack. */
+    @Test
+    void buttonsCarryTheirCommand() {
+        String text = "<ok>Asked <who>  <button:'/trade accept <who>':'Accept'>";
+        Component c = Messages.render(true, "", "", text, Placeholder.unparsed("who", "Alice"));
+        assertEquals("✔ Asked Alice  [Accept]", PlainTextComponentSerializer.plainText().serialize(c));
+        assertTrue(c.toString().contains("/trade accept Alice"), c.toString());
+        assertEquals("Asked Alice  (/trade accept Alice)", PlainTextComponentSerializer.plainText()
+                .serialize(Messages.render(false, "", "", text, Placeholder.unparsed("who", "Alice"))));
+    }
+
+    @Test
+    void everyMessageParses() throws Exception {
+        Pattern left = Pattern.compile("</?(ok|warn|no|info|row|cmd|suggest|button|fill|gray|dark_gray|white|green|red|yellow"
+                + "|gold|aqua|b|st|newline)\\b");
+        for (String lang : Messages.LANGUAGES) {
+            Properties p = new Properties();
+            try (InputStream in = MessagesTest.class.getResourceAsStream("/lang/" + lang + ".properties")) {
+                p.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+            }
+            for (String key : p.stringPropertyNames()) {
+                String text = PlainTextComponentSerializer.plainText()
+                        .serialize(Messages.render(true, "", "", p.getProperty(key)));
+                assertTrue(!left.matcher(text).find(), lang + " " + key + ": " + text);
+            }
         }
     }
 

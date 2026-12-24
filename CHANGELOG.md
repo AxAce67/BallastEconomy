@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- New look for the chat: a mark shows at a glance whether something worked, lists are easier to read, and what to do next can be clicked (`[Take it]`, `[Buy]`, `[See them]`)
+- Fixed: `/ballast tune` said there were not enough sales when it was the price history that was still too short
+
 ## 0.1.7 - 2026-12-24
 
 - Works on Paper 1.21.1 to 1.21.7 too. Before 1.21.7 plugins cannot use input screens, so forms open as chest menus there, and prices and names are typed in the chat, unseen by others

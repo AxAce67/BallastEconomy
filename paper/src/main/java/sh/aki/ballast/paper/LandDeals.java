@@ -80,6 +80,7 @@ final class LandDeals {
                     m().send(p, here ? "land.sale.line" : "land.sale.line-elsewhere",
                             Placeholder.styling("buy", ClickEvent.runCommand(
                                     "/land buy " + c.id())),
+                            Placeholder.unparsed("id", String.valueOf(c.id())),
                             Placeholder.unparsed("land", land.title(p, c)),
                             Placeholder.unparsed("price", money(s.price().amount())),
                             Placeholder.unparsed("width", Integer.toString(c.box().width())),

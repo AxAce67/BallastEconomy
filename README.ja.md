@@ -4,7 +4,7 @@
 
 # Ballast Economy
 
-お金、仕事、取引、土地をまとめたプラグイン。物価が崩れないように見張ります（Minecraft / Paper・Purpur 用）
+お金、仕事、取引、土地を追加し、物価のバランスを自動で保つ（Minecraft プラグイン、Paper / Purpur）
 
 [![build](https://img.shields.io/github/actions/workflow/status/AxAce67/BallastEconomy/ci.yml?branch=main&label=build)](https://github.com/AxAce67/BallastEconomy/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/BallastEconomy?include_prereleases&label=release)](https://github.com/AxAce67/BallastEconomy/releases) [![license](https://img.shields.io/github/license/AxAce67/BallastEconomy)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%2B-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur%20%7C%20Velocity-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)

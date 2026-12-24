@@ -14,9 +14,13 @@ Playing earns money in 13 jobs, such as mining, farming, fishing, building and b
 
 ![Auctions](https://shelf.aki.sh/media/f141ffc75f65b4d0f5db1621501ca8ce24092951ee5f1b35ca261bfeacd5f483)
 
-Buy and sell items on a market (`/ah`), in auctions, with buy orders or in chest shops. Two players can also swap items in a trade window.
+Buy and sell items on a market (`/ah`), in auctions or with buy orders. Two players can also swap items in a trade window.
+
+### Open a chest shop
 
 ![Chest shops](https://shelf.aki.sh/media/b4dc785355e21f1dbdbbdee50a82e201f94401175fdb6236246c31cd78c0f4d2)
+
+Turn a chest into a shop of your own. It can sell to other players or buy from them.
 
 ### Follow the prices
 
@@ -32,9 +36,23 @@ Mark out land with a golden shovel and buy it. You can rent it out or sell it, a
 
 ## Features
 
-- Send money with `/pay` and see the richest players with `/baltop`. Every change is recorded
-- Pay, land prices and fees can move a little towards your targets each day. Changes are recorded and can be undone
-- See your money, the market and your land in a browser. You get in with a link from `/web`, so there are no passwords
+### Money
+
+- Send money with `/pay` and see the richest players with `/baltop`
+- Every change is recorded
+
+### Keeping prices in balance
+
+- Pay, land prices and fees can move a little towards your targets each day
+- Changes are recorded and can be undone
+
+### In the browser
+
+- See your money, the market and your land
+- You get in with a link from `/web`, so there are no passwords
+
+### More servers, or a new start
+
 - Several servers can share the same money and land
 - Balances can be brought over from another economy plugin
 
@@ -69,6 +87,9 @@ All commands, permissions and settings are in the [README](https://github.com/Ax
 - Java 21 or newer
 - Optional: Vault / VaultUnlocked (so other plugins can use the money), PlaceholderAPI, FeatherMap, BlueMap, MySQL / PostgreSQL, Redis, Velocity
 - Messages are in English and Japanese, for each player
+
+### Connections to other sites
+
 - Downloads the Japanese item names from Mojang once per Minecraft version (about 1 MB), for the web pages, Discord and market search. To turn it off, set `market.japanese-names: false`
 - Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml` (on Velocity, `enabled=false` in `config.txt`)
 

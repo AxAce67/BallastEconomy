@@ -51,8 +51,8 @@ fi
 cp "$PLUGIN_JAR" plugins/BallastEconomy.jar || exit 1
 echo "eula=true" >eula.txt
 
-SERVER_PID= TAIL_PID=
-start() { # start <name of the log>
+SERVER_PID= TAIL_PID= RETRY_WAIT="${RETRY_WAIT:-30}"
+launch() { # launch <name of the log>
   rm -rf world world_nether world_the_end plugins/BallastEconomy
   cat >server.properties <<PROPS
 online-mode=false
@@ -90,6 +90,18 @@ stop() {
   kill "$SERVER_PID" "$TAIL_PID" 2>/dev/null
   wait "$SERVER_PID" "$TAIL_PID" 2>/dev/null
   SERVER_PID=
+}
+# Paper downloads the plugin's libraries from Maven Central, which at times refuses for a moment (429).
+start() { # start <name of the log>
+  local try
+  for try in 1 2 3; do
+    launch "$1" || return 1
+    grep -q 'Error resolving libraries' "$LOG" || return 0
+    echo "the plugin's libraries could not be downloaded (try $try of 3)"
+    stop
+    [ "$try" = 3 ] || sleep $((RETRY_WAIT * try))
+  done
+  return 1
 }
 trap stop EXIT
 

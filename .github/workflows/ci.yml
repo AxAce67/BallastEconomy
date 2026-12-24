@@ -92,6 +92,12 @@ jobs:
         if: matrix.tests != 'none'
         working-directory: e2e
         run: npm ci
+      # So that not every run downloads them again: Maven Central refuses when asked too often.
+      - uses: actions/cache@v4
+        with:
+          path: run/e2e/${{ matrix.server }}/libraries
+          key: libraries-${{ matrix.server }}-${{ hashFiles('paper/src/main/resources/plugin.yml') }}
+          restore-keys: libraries-${{ matrix.server }}-
       - name: Tests on ${{ matrix.server }}
         env:
           SERVER_VERSION: ${{ matrix.server }}

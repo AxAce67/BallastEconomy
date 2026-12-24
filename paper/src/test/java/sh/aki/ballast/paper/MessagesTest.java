@@ -85,6 +85,12 @@ class MessagesTest {
     }
 
     @Test
+    void theHelpHasATextForEveryCommand() throws Exception {
+        assertEquals(new TreeSet<>(HelpCommand.keys()),
+                new TreeSet<>(keys("en").stream().filter(k -> k.startsWith("help.")).toList()));
+    }
+
+    @Test
     void everyLanguageHasTheSameKeys() throws Exception {
         assertEquals(new TreeSet<>(keys("en")), new TreeSet<>(keys("ja")));
     }

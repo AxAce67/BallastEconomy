@@ -57,6 +57,7 @@
 | `/shop`、`/trade <プレイヤー>` | チェストショップ、2 人でのトレード |
 | `/land` | 土地 |
 | `/web` | Web ページのリンク |
+| `/ballast help` | 使えるコマンドの一覧 |
 | `/ballast` | 所持金の変更、物価の調整など（管理者） |
 
 細かいコマンド、権限、設定は [README](https://github.com/AxAce67/BallastEconomy/blob/main/README.ja.md) にあります。

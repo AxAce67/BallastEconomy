@@ -56,6 +56,7 @@
 | `/trade <プレイヤー>`（`accept`、`deny`） | `ballast.trade` | 2 人でのトレード |
 | `/land`（`claim`、`info`、`list`、`show`、`trust`、`ban`、`tax`、`sell`、`market`、`buy`、`plot`、`rent`、`abandon`） | `ballast.land` | 土地 |
 | `/web`（`logout`） | `ballast.web` | Web ページのログイン用リンク |
+| `/ballast help [分野]` | 誰でも | 使えるコマンドの一覧 |
 | `/ballast give\|take\|set <プレイヤー> <金額>` | `ballast.admin` | 所持金を変える |
 | `/ballast history <プレイヤー>` | `ballast.admin` | プレイヤーのお金の履歴を見る |
 | `/ballast tune`（`auto`、`fix`、`set`、`run`、`log`、`versions`、`rollback`、`money`） | `ballast.admin` | 報酬や値段を調整する |

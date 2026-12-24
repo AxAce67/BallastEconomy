@@ -57,6 +57,7 @@ If you used another economy plugin before, `/ballast import <plugin>` shows what
 | `/shop`, `/trade <player>` | Chest shops, trading with another player |
 | `/land` | Land |
 | `/web` | A link to the web pages |
+| `/ballast help` | The commands you may use |
 | `/ballast` | Change balances, adjust prices and more (admins) |
 
 All commands, permissions and settings are in the [README](https://github.com/AxAce67/BallastEconomy#readme).

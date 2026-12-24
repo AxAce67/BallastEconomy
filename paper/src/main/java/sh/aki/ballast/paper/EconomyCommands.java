@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -64,10 +65,21 @@ final class EconomyCommands {
                 .executes(c -> run(c, this::top))
                 .build(), "The richest players", List.of("balancetop"));
 
-        commands.register(Commands.literal("ballast")
-                .requires(permission("ballast.admin"))
-                .then(Commands.literal("reload").executes(c -> run(c, this::reload)))
-                .then(Commands.literal("discord").then(Commands.literal("test").executes(c -> run(c, s -> {
+        HelpCommand help = new HelpCommand(plugin);
+        LiteralArgumentBuilder<CommandSourceStack> ballast = Commands.literal("ballast")
+                .executes(c -> run(c, help::overview))
+                .then(help.node());
+        // Everyone may ask for help; everything else here is for admins.
+        for (ArgumentBuilder<CommandSourceStack, ?> node : adminNodes()) {
+            ballast.then(node.requires(permission("ballast.admin")));
+        }
+        commands.register(ballast.build(), "Help and administration of Ballast Economy", List.of());
+    }
+
+    private List<ArgumentBuilder<CommandSourceStack, ?>> adminNodes() {
+        return List.of(
+                Commands.literal("reload").executes(c -> run(c, this::reload)),
+                Commands.literal("discord").then(Commands.literal("test").executes(c -> run(c, s -> {
                     Discord d = plugin.discord();
                     int n = d == null ? 0 : d.test();
                     if (n == 0) {
@@ -75,14 +87,14 @@ final class EconomyCommands {
                     } else {
                         messages().send(s, "discord.test.sent", Placeholder.unparsed("count", Integer.toString(n)));
                     }
-                }))))
-                .then(admin("give", 1, (s, n, a) -> change(s, n, a, Change.GIVE)))
-                .then(admin("take", 1, (s, n, a) -> change(s, n, a, Change.TAKE)))
-                .then(admin("set", 0, (s, n, a) -> change(s, n, a, Change.SET)))
-                .then(Commands.literal("history").then(player().executes(c -> run(c, s -> history(s, name(c))))))
-                .then(new TuneCommands(plugin).node())
-                .then(new BoostCommands(plugin).node())
-                .then(Commands.literal("import")
+                }))),
+                admin("give", 1, (s, n, a) -> change(s, n, a, Change.GIVE)),
+                admin("take", 1, (s, n, a) -> change(s, n, a, Change.TAKE)),
+                admin("set", 0, (s, n, a) -> change(s, n, a, Change.SET)),
+                Commands.literal("history").then(player().executes(c -> run(c, s -> history(s, name(c))))),
+                new TuneCommands(plugin).node(),
+                new BoostCommands(plugin).node(),
+                Commands.literal("import")
                         .executes(c -> run(c, s -> importFrom(s, "", false)))
                         .then(Commands.argument("plugin", StringArgumentType.word())
                                 .suggests((c, b) -> {
@@ -93,8 +105,7 @@ final class EconomyCommands {
                                 })
                                 .executes(c -> run(c, s -> importFrom(s, c.getArgument("plugin", String.class), false)))
                                 .then(Commands.literal("confirm").executes(c -> run(c, s -> importFrom(s,
-                                        c.getArgument("plugin", String.class), true))))))
-                .build(), "Ballast Economy administration", List.of());
+                                        c.getArgument("plugin", String.class), true))))));
     }
 
     // --- Commands -------------------------------------------------------------------------------------------

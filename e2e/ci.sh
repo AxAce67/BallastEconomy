@@ -19,7 +19,7 @@ DIR="$ROOT/run/e2e/$SERVER_VERSION"
 UA="BallastEconomy-e2e"
 JAVA="${JAVA:-java}"
 # E2E_TESTS="forms shop" runs only those; E2E_TESTS= (empty) none.
-read -ra TESTS <<<"${E2E_TESTS-forms market shop trade orders auction land land-deals land-edges}"
+read -ra TESTS <<<"${E2E_TESTS-help forms market shop trade orders auction land land-deals land-edges}"
 LIMIT="$(command -v timeout >/dev/null && echo "timeout 300")"
 
 get() { curl -fsSL --retry 3 --retry-all-errors -A "$UA" "$@"; }

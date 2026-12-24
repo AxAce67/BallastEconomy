@@ -56,6 +56,7 @@ If you used another economy plugin before, `/ballast import <plugin>` shows what
 | `/trade <player>` (`accept`, `deny`) | `ballast.trade` | Trade face to face |
 | `/land` (`claim`, `info`, `list`, `show`, `trust`, `ban`, `tax`, `sell`, `market`, `buy`, `plot`, `rent`, `abandon`) | `ballast.land` | Land |
 | `/web` (`logout`) | `ballast.web` | A sign-in link for the web pages |
+| `/ballast help [topic]` | everyone | The commands you may use |
 | `/ballast give\|take\|set <player> <amount>` | `ballast.admin` | Change a balance |
 | `/ballast history <player>` | `ballast.admin` | Anyone's history |
 | `/ballast tune` (`auto`, `fix`, `set`, `run`, `log`, `versions`, `rollback`, `money`) | `ballast.admin` | Keeping the economy on target |

@@ -59,13 +59,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { server: "1.21.1", bot: "1.21.1", tests: "forms market shop trade orders" }
+          - { server: "1.21.1", bot: "1.21.1", tests: "help forms market shop trade orders" }
           - { server: "1.21.1", bot: "1.21.1", tests: "auction land land-deals land-edges" }
-          - { server: "1.21.4", bot: "1.21.4", tests: "forms market shop trade orders" }
+          - { server: "1.21.4", bot: "1.21.4", tests: "help forms market shop trade orders" }
           - { server: "1.21.4", bot: "1.21.4", tests: "auction land land-deals land-edges" }
-          - { server: "1.21.8", bot: "1.21.8", tests: "forms market shop trade orders" }
+          - { server: "1.21.8", bot: "1.21.8", tests: "help forms market shop trade orders" }
           - { server: "1.21.8", bot: "1.21.8", tests: "auction land land-deals land-edges" }
-          - { server: "26.1.2", bot: "26.1", tests: "forms market shop trade orders" }
+          - { server: "26.1.2", bot: "26.1", tests: "help forms market shop trade orders" }
           - { server: "26.1.2", bot: "26.1", tests: "auction land land-deals land-edges" }
           - { server: "1.21.11", tests: none }
           - { server: "26.2", tests: none }

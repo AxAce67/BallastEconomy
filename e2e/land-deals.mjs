@@ -41,11 +41,12 @@ await confirmDialog(bob); await wait(1200);
 check('rent paid to the owner', balance('Bob') === 9800 && balance('Alice') === aliceBefore + 200);
 bob.chat('/land plot'); await wait(800);
 
-run('give Bob dirt 8'); await wait(400);
-await bob.equip(bob.inventory.items().find(i => i.name === 'dirt'), 'hand');
+// Coarse dirt, as grass spreads onto plain dirt and would look like a broken block.
+run('give Bob coarse_dirt 8'); await wait(400);
+await bob.equip(bob.inventory.items().find(i => i.name === 'coarse_dirt'), 'hand');
 try { await bob.placeBlock(bob.blockAt(at(7, -1, -1)), new Vec3(0, 1, 0)); } catch (e) { }
 await wait(500);
-check('tenant can build in the room', name(7, 0, -1) === 'dirt');
+check('tenant can build in the room', name(7, 0, -1) === 'coarse_dirt');
 tp('Bob', 11, 0, 3); await wait(800);
 try { await bob.placeBlock(bob.blockAt(at(12, -1, 3)), new Vec3(0, 1, 0)); } catch (e) { }
 await wait(500);
@@ -55,11 +56,11 @@ try { await bob.dig(bob.blockAt(at(6, -1, -3)), true); } catch (e) { }
 await wait(500);
 check('below the room is not the room', name(6, -1, -3) !== 'air');
 
-run(`setblock ${o.x + 12} ${o.y} ${o.z + 4} dirt`);
+run(`setblock ${o.x + 12} ${o.y} ${o.z + 4} coarse_dirt`);
 tp('Carol', 8, 0, -2); await wait(800);
 try { await carol.dig(carol.blockAt(at(7, 0, -1)), true); } catch (e) { }
 await wait(800);
-check('member cannot break in the rented room', name(7, 0, -1) === 'dirt');
+check('member cannot break in the rented room', name(7, 0, -1) === 'coarse_dirt');
 tp('Carol', 11, 0, 4); await wait(800);
 try { await carol.dig(carol.blockAt(at(12, 0, 4)), true); } catch (e) { }
 await wait(800);
@@ -82,10 +83,10 @@ check('paid less the fee', balance('Alice') === a0 + 475 && balance('Bob') === b
 check('Carol is no longer a member', sql('SELECT COUNT(*) FROM ballast_claim_people') === '0');
 check('no longer for sale', sql('SELECT COUNT(*) FROM ballast_land_sales') === '0');
 tp('Carol', 11, 0, 4); await wait(800);
-run(`setblock ${o.x + 12} ${o.y} ${o.z + 4} dirt`); await wait(400);
+run(`setblock ${o.x + 12} ${o.y} ${o.z + 4} coarse_dirt`); await wait(400);
 try { await carol.dig(carol.blockAt(at(12, 0, 4)), true); } catch (e) { }
 await wait(800);
-check('and her rights went with it', name(12, 0, 4) === 'dirt');
+check('and her rights went with it', name(12, 0, 4) === 'coarse_dirt');
 
 const failed = results.filter(r => !r[1]);
 console.log(`[result] ${results.length - failed.length}/${results.length}`);

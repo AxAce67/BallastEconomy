@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.2.0 - 2026-12-24
 
 - New look for the chat: a mark shows at a glance whether something worked, lists are easier to read, and what to do next can be clicked (`[Take it]`, `[Buy]`, `[See them]`)
 - `/ballast help` lists the commands by topic: money, jobs, market, shops, land and more. Everyone sees only what they may use, and commands and topics can be clicked

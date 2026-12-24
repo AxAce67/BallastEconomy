@@ -80,6 +80,35 @@ If you used another economy plugin before, `/ballast import <plugin>` shows what
 
 All commands, permissions and settings are in the [README](https://github.com/AxAce67/BallastEconomy#readme).
 
+## Troubleshooting
+
+### Other plugins cannot use the money
+
+Install Vault and restart the server. When the console says `Other plugins can use the money through Vault.`, they are connected. If another plugin also handles money, bring its balances over with `/ballast import`, then remove it.
+
+### I work but get no money
+
+Join a job with `/jobs` first. Even then, you are not paid when you:
+
+- play in creative mode
+- break a block that a player placed
+- harvest a crop that is not fully grown
+- kill a mob that came from a spawner
+
+### An item I listed or bought is gone
+
+Look in the mailbox, `/mail`. Items that did not sell, and items that arrived while you were away, wait there.
+
+### I cannot buy land
+
+By default, land has to be at least 5 blocks wide and at most 40000 blocks in area, with up to 5 pieces per player. It has to be 5 blocks away from other players' land. All of this can be changed under `land` in the settings.
+
+### The web page does not open
+
+It is off by default. Set `web.enabled` to `true` and restart the server. `/ballast reload` does not start it.
+
+At first it can only be opened on the server's own computer. How to share it with players is explained on [GitHub](https://github.com/AxAce67/BallastEconomy/blob/main/docs/https.md).
+
 ## Requirements
 
 - Paper 1.21.1 or newer, or a fork such as Purpur. It does not run on Spigot or Folia

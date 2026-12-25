@@ -5,6 +5,10 @@ server-name: ""
 # Language for messages: auto (each player's game language), en or ja.
 language: auto
 
+# Tell admins and the console when a new version is out. Asks shelf.aki.sh, the author's site, twice a day; nothing is
+# downloaded.
+update-check: true
+
 # Where balances, land and listings are kept.
 storage:
   # sqlite: a file in this folder, for a single server.

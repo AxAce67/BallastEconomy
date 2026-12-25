@@ -147,6 +147,7 @@ public final class BallastPlugin extends JavaPlugin {
         }
         getLogger().info("Ballast Economy " + getPluginMeta().getVersion() + " is ready (server "
                 + settings.serverName() + ", " + settings.database().dialect().name().toLowerCase(Locale.ROOT) + ").");
+        getServer().getPluginManager().registerEvents(new Updates(this), this);
         new Metrics(this, 36200);
     }
 

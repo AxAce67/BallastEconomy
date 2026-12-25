@@ -81,6 +81,7 @@ final class Messages {
      * the chat box. A second argument is what is shown, a third is for when the pointer rests on it.
      * <li>{@code <button:'/mail':'Open'>} and {@code <fill:'/ballast tune release <key>':'Undo'>} do the same as
      * buttons. The message's own values can stand in their commands.
+     * <li>{@code <link:'https://...':'Label'>} is a button that opens a page; the address is shown on it.
      * </ul>
      * The console cannot click and may lack the marks, so it gets coloured text and the commands themselves.
      */
@@ -94,13 +95,26 @@ final class Messages {
                 command(player, "cmd", true, false, runHint),
                 command(player, "suggest", false, false, fillHint),
                 command(player, "button", true, true, runHint),
-                command(player, "fill", false, true, fillHint)));
+                command(player, "fill", false, true, fillHint),
+                link(player)));
     }
 
     private static TagResolver mark(boolean player, String name, String mark, TextColor color) {
         return TagResolver.resolver(name, player
                 ? Tag.inserting(Component.text().color(NamedTextColor.WHITE).append(Component.text(mark, color)).build())
                 : Tag.styling(color));
+    }
+
+    private static TagResolver link(boolean player) {
+        return TagResolver.resolver("link", (given, ctx) -> {
+            String url = PlainTextComponentSerializer.plainText()
+                    .serialize(ctx.deserialize(given.popOr("link needs an address").value()));
+            String label = given.hasNext() ? given.pop().value() : url;
+            return Tag.selfClosingInserting(player
+                    ? Component.text("[" + label + "]", NamedTextColor.AQUA).clickEvent(ClickEvent.openUrl(url))
+                            .hoverEvent(HoverEvent.showText(Component.text(url, NamedTextColor.GRAY)))
+                    : Component.text(url, NamedTextColor.YELLOW));
+        });
     }
 
     private static TagResolver command(boolean player, String name, boolean run, boolean button, String hint) {

@@ -65,7 +65,8 @@ tp('Bob', 2, 0, -4); await wait(600);
 run(`setblock ${o.x + 4} ${o.y} ${o.z - 4} oak_sapling`);
 run('give Bob bone_meal 32'); await wait(600);
 await bob.equip(bob.inventory.items().find(i => i.name === 'bone_meal'), 'hand');
-for (let i = 0; i < 12 && name(4, 0, -4) === 'oak_sapling'; i++) {
+// Bone meal works less than half of the time and a sapling needs it twice: 12 tries failed about 1 run in 100.
+for (let i = 0; i < 32 && name(4, 0, -4) === 'oak_sapling'; i++) {
   try { await bob.activateBlock(bob.blockAt(at(4, 0, -4))); } catch (e) { }
   await wait(300);
 }

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- On versions without dialogs (before 1.21.7), `/ballast reload` did not change the language of the forms
+
 ## 0.3.0 - 2026-12-25
 
 ### Added

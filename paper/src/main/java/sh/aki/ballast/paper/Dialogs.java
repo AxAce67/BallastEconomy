@@ -62,11 +62,11 @@ final class Dialogs {
 
     private final Screen screen;
 
-    Dialogs(Plugin plugin, Messages messages) {
-        this.screen = screen(plugin, messages);
+    Dialogs(BallastPlugin plugin) {
+        this.screen = screen(plugin);
     }
 
-    private static Screen screen(Plugin plugin, Messages messages) {
+    private static Screen screen(BallastPlugin plugin) {
         if (exists("io.papermc.paper.dialog.Dialog") && exists("io.papermc.paper.registry.data.dialog.type.DialogType")) {
             try {
                 // By name, as it is compiled against a newer Paper than the rest.
@@ -76,7 +76,7 @@ final class Dialogs {
                 plugin.getLogger().log(Level.WARNING, "Could not use dialogs; using menus instead", e);
             }
         }
-        return new ChestForms(plugin, messages);
+        return new ChestForms(plugin);
     }
 
     private static boolean exists(String type) {

@@ -12,7 +12,6 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Bukkit;
@@ -44,7 +43,7 @@ final class PaperDialogs implements Dialogs.Screen {
                 .base(DialogBase.builder(form.title()).body(body)
                         .inputs(form.inputs().stream().map(PaperDialogs::input).toList()).build())
                 .type(DialogType.confirmation(
-                        ActionButton.builder(form.yes()).action(callback(form.onYes())).build(),
+                        ActionButton.builder(form.yes()).action(callback(form)).build(),
                         ActionButton.builder(form.no()).build())));
         player.showDialog(dialog);
     }
@@ -62,28 +61,44 @@ final class PaperDialogs implements Dialogs.Screen {
         };
     }
 
-    private DialogAction callback(Consumer<Dialogs.Answers> then) {
+    private DialogAction callback(Dialogs.Form form) {
         return DialogAction.customClick((response, audience) -> {
-            Dialogs.Answers answers = answers(response);
+            Dialogs.Answers answers = answers(form, response);
             if (Bukkit.isPrimaryThread()) {
-                then.accept(answers);
+                form.onYes().accept(answers);
             } else {
-                Bukkit.getScheduler().runTask(plugin, () -> then.accept(answers));
+                Bukkit.getScheduler().runTask(plugin, () -> form.onYes().accept(answers));
             }
         }, ONCE);
     }
 
-    private static Dialogs.Answers answers(DialogResponseView r) {
+    /** A changed game can send anything: answers are held to what the form allows. */
+    private static Dialogs.Answers answers(Dialogs.Form form, DialogResponseView r) {
         return new Dialogs.Answers() {
             @Override
             public String text(String key) {
-                return r.getText(key);
+                String value = r.getText(key);
+                for (Dialogs.Input input : form.inputs()) {
+                    if (input instanceof Dialogs.Text t && t.key().equals(key) && value != null && value.length() > t.maxLength()) {
+                        return value.substring(0, t.maxLength());
+                    }
+                }
+                return value;
             }
 
             @Override
             public Integer number(String key) {
                 Float value = r.getFloat(key);
-                return value == null ? null : Math.round(value);
+                if (value == null) {
+                    return null;
+                }
+                int number = Math.round(value);
+                for (Dialogs.Input input : form.inputs()) {
+                    if (input instanceof Dialogs.Range range && range.key().equals(key)) {
+                        return Math.clamp(number, range.min(), range.max());
+                    }
+                }
+                return number;
             }
 
             @Override

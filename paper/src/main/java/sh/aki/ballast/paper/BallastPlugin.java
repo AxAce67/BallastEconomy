@@ -93,7 +93,7 @@ public final class BallastPlugin extends JavaPlugin {
             store.migrate();
             accounts = new Accounts(store, settings.currency(), getLogger());
             serverName = settings.serverName();
-            dialogs = new Dialogs(this, messages);
+            dialogs = new Dialogs(this);
             if (settings.marketEnabled()) {
                 startMarket(store, settings);
                 if (getConfig().getBoolean("market.japanese-names", true)) {

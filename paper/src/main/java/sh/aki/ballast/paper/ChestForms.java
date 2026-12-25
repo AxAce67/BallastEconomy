@@ -22,7 +22,6 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 
 /**
  * Forms as a chest menu, for Minecraft versions without dialogs. Each input has a row; text, and numbers too far away
@@ -33,14 +32,17 @@ final class ChestForms implements Dialogs.Screen, Listener {
     private static final int MIDDLE = 4;
     private static final long TYPING_TICKS = 60 * 20;
 
-    private final Plugin plugin;
-    private final Messages m;
+    private final BallastPlugin plugin;
     /** What each player is typing. Chat is read off the main thread. */
     private final Map<UUID, Typing> typing = new ConcurrentHashMap<>();
 
-    ChestForms(Plugin plugin, Messages messages) {
+    ChestForms(BallastPlugin plugin) {
         this.plugin = plugin;
-        this.m = messages;
+    }
+
+    /** Asked for each time: /ballast reload reads them again. */
+    private Messages m() {
+        return plugin.messages();
     }
 
     /** @param done takes what was typed, or null when the player thought better of it; on the main thread */
@@ -69,10 +71,10 @@ final class ChestForms implements Dialogs.Screen, Listener {
         Typing mine = new Typing(done);
         typing.put(player.getUniqueId(), mine);
         player.closeInventory();
-        m.send(player, "form.type", Placeholder.component("what", label));
+        m().send(player, "form.type", Placeholder.component("what", label));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (typing.remove(player.getUniqueId(), mine)) {
-                m.send(player, "form.too-late");
+                m().send(player, "form.too-late");
             }
         }, TYPING_TICKS);
     }
@@ -170,7 +172,7 @@ final class ChestForms implements Dialogs.Screen, Listener {
         private void draw(Dialogs.Input input, int row) {
             switch (input) {
                 case Dialogs.Text t -> menu.set(row + MIDDLE, MarketMenu.button(Material.NAME_TAG,
-                        value(t, Component.text(text(t.key()))), m.get(player, "form.click-type")),
+                        value(t, Component.text(text(t.key()))), m().get(player, "form.click-type")),
                         e -> type(player, t.label(), typed -> {
                             if (typed != null) {
                                 values.put(t.key(), cut(typed, t.maxLength()));
@@ -189,7 +191,7 @@ final class ChestForms implements Dialogs.Screen, Listener {
                 case Dialogs.Tick t -> {
                     boolean on = ticked(t.key());
                     menu.set(row + MIDDLE, MarketMenu.button(on ? Material.LIME_DYE : Material.GRAY_DYE, t.label(),
-                            m.get(player, on ? "land.menu.on" : "land.menu.off")), pick(t, row, !on));
+                            m().get(player, on ? "land.menu.on" : "land.menu.off")), pick(t, row, !on));
                 }
             }
         }
@@ -200,12 +202,12 @@ final class ChestForms implements Dialogs.Screen, Listener {
             step(r, row, 2, Component.text("-10"), now - 10, now);
             step(r, row, 3, Component.text("-1"), now - 1, now);
             ItemStack value = MarketMenu.button(Material.NAME_TAG, value(r, Component.text(now)),
-                    m.get(player, "form.click-type"));
+                    m().get(player, "form.click-type"));
             menu.set(row + MIDDLE, value, e -> type(player, r.label(), typed -> {
                 if (typed != null) {
                     long number = Market.parseMoney(typed);
                     if (number < 0) {
-                        m.send(player, "form.not-a-number");
+                        m().send(player, "form.not-a-number");
                     } else {
                         values.put(r.key(), (int) Math.clamp(number, (long) r.min(), (long) r.max()));
                     }

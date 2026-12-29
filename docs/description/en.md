@@ -4,13 +4,13 @@ Earn money mining, then spend it on tools from another player or land for a hous
 
 ### Choose a job
 
-![The jobs menu](https://shelf.aki.sh/media/5c993136f72a310523d193716ae37af5231b08b530687736b007ee143245ae24)
+![The jobs menu](../images/jobs-en.webp)
 
 Open `/jobs` and select mining to earn money for breaking ore blocks. The menu lists 13 jobs, including farming and fishing, with examples of what pays and an estimate of earnings per hour.
 
 ### List an item for sale
 
-![Listing eight diamonds and checking your listings](../images/sell.gif)
+![Listing eight diamonds and checking your listings](../images/sell-en.gif)
 
 Hold a stack of eight diamonds and run `/ah sell 800`. The price is 800 for the whole stack, or 100 per diamond. Open `/ah mine` to check the listing and click it to review the withdrawal prompt.
 
@@ -20,19 +20,19 @@ Put an item up for auction or post a buy order for something you need. If you al
 
 ### Sell diamonds four at a time
 
-![A stocked chest becomes a shop with a price of 100 per bundle](../images/shop.gif)
+![A stocked chest becomes a shop with a price of 100 per bundle](../images/shop-en.gif)
 
 Hold a diamond, aim at a chest stocked with diamonds and run `/shop create 100 4 sell`. The price is 100 for all four diamonds. Sneak and right-click your own shop to see the price a customer sees.
 
 ### Follow the prices
 
-![The price of an item over time](https://shelf.aki.sh/media/2a9ad015525192bc23852d2eabd70b82cb27e779bc57d41205132fe0b8803895)
+![The price of an item over time](../images/price-en.webp)
 
 The market shows how the price of an item has moved.
 
 ### Check the daily tax before buying land
 
-![Selecting opposite corners and buying a 16 by 17 plot](../images/land.gif)
+![Selecting opposite corners and buying a 16 by 17 plot](../images/land-en.gif)
 
 Mark opposite corners with a golden shovel, or stand at each corner and run `/land pos1` and `/land pos2` in turn. Use `/land claim` to check the purchase price and daily tax before you buy.
 

@@ -46,7 +46,7 @@ The price in `/ah sell 800` covers the whole stack. For eight diamonds, that wor
 
 In `/ah mine`, click your listing to review the withdrawal prompt.
 
-![Listing diamonds and opening the withdrawal prompt](docs/images/sell.gif)
+![Listing diamonds and opening the withdrawal prompt](docs/images/sell-en.gif)
 
 ### Sell diamonds four at a time
 
@@ -57,7 +57,7 @@ The chest in the demo holds 32 diamonds, enough for eight purchases. Find the sh
 <details>
 <summary>Watch · Sell diamonds four at a time</summary>
 
-![A stocked chest becomes a shop with a price of 100 per bundle](docs/images/shop.gif)
+![A stocked chest becomes a shop with a price of 100 per bundle](docs/images/shop-en.gif)
 
 </details>
 
@@ -70,7 +70,7 @@ The 16 by 17 plot here costs 1,329 up front and 38 per day. Prices vary by serve
 <details>
 <summary>Watch · Check the daily tax before buying land</summary>
 
-![Selecting opposite corners and buying a 16 by 17 plot](docs/images/land.gif)
+![Selecting opposite corners and buying a 16 by 17 plot](docs/images/land-en.gif)
 
 </details>
 

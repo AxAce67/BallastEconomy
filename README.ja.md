@@ -46,7 +46,7 @@
 
 `/ah mine` で自分の出品をクリックすると、取り下げの確認画面が開きます。
 
-![ダイヤを出品して取り下げの確認画面を開く](docs/images/sell.gif)
+![ダイヤを出品して取り下げの確認画面を開く](docs/images/sell-ja.gif)
 
 ### ダイヤを 4 個ずつ売る
 
@@ -57,7 +57,7 @@
 <details>
 <summary>実演を見る　ダイヤを 4 個ずつ売る</summary>
 
-![在庫のチェストに価格を付け、購入画面で4個100円の表示を確認](docs/images/shop.gif)
+![在庫のチェストに価格を付け、購入画面で4個100円の表示を確認](docs/images/shop-ja.gif)
 
 </details>
 
@@ -70,7 +70,7 @@
 <details>
 <summary>実演を見る　家を建てる前に税額を確かめる</summary>
 
-![16 × 17 の土地の購入額と毎日の税を確認して購入](docs/images/land.gif)
+![16 × 17 の土地の購入額と毎日の税を確認して購入](docs/images/land-ja.gif)
 
 </details>
 

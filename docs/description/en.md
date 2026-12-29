@@ -1,26 +1,28 @@
-One plugin for money, jobs, trading and land.
+Earn money mining, then spend it on tools from another player or land for a house. Set a target hourly income for your server and Ballast Economy uses it to calculate job payouts and land prices.
 
-You only set targets, such as how much an hour of work should earn. Job pay and land prices are worked out from them. After that, the plugin measures every day what players really earn and how prices move, and tells you when something drifts from its target. It can also correct things by itself.
+## Earning and spending money
 
-## How it plays
-
-### Earn money with jobs
+### Choose a job
 
 ![The jobs menu](https://shelf.aki.sh/media/5c993136f72a310523d193716ae37af5231b08b530687736b007ee143245ae24)
 
-Playing earns money in 13 jobs, such as mining, farming, fishing, building and brewing. There are levels, and daily and weekly quests.
+Open `/jobs` and select mining to earn money for breaking ore blocks. The menu lists 13 jobs, including farming and fishing, with examples of what pays and an estimate of earnings per hour.
 
-### Buy and sell
+### List an item for sale
 
-![Auctions](https://shelf.aki.sh/media/f141ffc75f65b4d0f5db1621501ca8ce24092951ee5f1b35ca261bfeacd5f483)
+![Listing eight diamonds and checking your listings](../images/sell.gif)
 
-Buy and sell items on a market (`/ah`), in auctions or with buy orders. Two players can also swap items in a trade window.
+Hold a stack of eight diamonds and run `/ah sell 800`. The price is 800 for the whole stack, or 100 per diamond. Open `/ah mine` to check the listing and click it to review the withdrawal prompt.
 
-### Open a chest shop
+### Other ways to trade
 
-![Chest shops](https://shelf.aki.sh/media/b4dc785355e21f1dbdbbdee50a82e201f94401175fdb6236246c31cd78c0f4d2)
+Put an item up for auction or post a buy order for something you need. If you already have a trading partner, use the trade window to check both offers before you swap.
 
-Turn a chest into a shop of your own. It can sell to other players or buy from them.
+### Sell diamonds four at a time
+
+![A stocked chest becomes a shop with a price of 100 per bundle](../images/shop.gif)
+
+Hold a diamond, aim at a chest stocked with diamonds and run `/shop create 100 4 sell`. The price is 100 for all four diamonds. Sneak and right-click your own shop to see the price a customer sees.
 
 ### Follow the prices
 
@@ -28,11 +30,15 @@ Turn a chest into a shop of your own. It can sell to other players or buy from t
 
 The market shows how the price of an item has moved.
 
-### Buy land
+### Check the daily tax before buying land
 
-![The land menu](https://shelf.aki.sh/media/174884fcb64e5a854fefaf90e50b4de4f637e1cc19c6502f7a87e9afc1f452aa)
+![Selecting opposite corners and buying a 16 by 17 plot](../images/land.gif)
 
-Mark out land with a golden shovel and buy it. You can rent it out or sell it, and it shows on the FeatherMap or BlueMap web map.
+Mark opposite corners with a golden shovel, or stand at each corner and run `/land pos1` and `/land pos2` in turn. Use `/land claim` to check the purchase price and daily tax before you buy.
+
+### Is anyone buying diamonds?
+
+Before listing your stack, open `/orders`. If another player has already posted a buy order, you can check the price and quantity they want and fill it directly.
 
 ## Features
 

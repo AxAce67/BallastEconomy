@@ -15,9 +15,7 @@ Adds money, jobs, trading and land, and keeps prices in balance by itself (Minec
 
 Download: [CraftShelf](https://shelf.aki.sh/en/p/ballast-economy) · [GitHub Releases](https://github.com/AxAce67/BallastEconomy/releases)
 
-One plugin for money, jobs, trading and land.
-
-You only set targets, such as how much an hour of work should earn. Job pay and land prices are worked out from them. After that, the plugin measures every day what players really earn and how prices move, and tells you when something drifts from its target. It can also correct things by itself.
+Earn money mining, then spend it on tools from another player or land for a house. Set a target hourly income for your server and Ballast Economy uses it to calculate job payouts and land prices.
 
 <img src=".github/images/en/market.jpg" width="100%" alt="The market">
 
@@ -39,6 +37,50 @@ You only set targets, such as how much an hour of work should earn. Job pay and 
 3. Run `/ballast reload`.
 
 If you used another economy plugin before, `/ballast import <plugin>` shows what would be brought over. Add `confirm` at the end to do it.
+
+### Check a listing
+
+The price in `/ah sell 800` covers the whole stack. For eight diamonds, that works out to 100 each. Open `/ah mine` to check both prices.
+
+![Check a listing](docs/images/listing-en.webp)
+
+In `/ah mine`, click your listing to review the withdrawal prompt.
+
+![Listing diamonds and opening the withdrawal prompt](docs/images/sell.gif)
+
+### Sell diamonds four at a time
+
+Hold a diamond, aim at a chest stocked with diamonds and run `/shop create 100 4 sell`. The price is 100 for all four diamonds. Sneak and right-click your own shop to see the price a customer sees.
+
+The chest in the demo holds 32 diamonds, enough for eight purchases. Find the shop again with `/shop list`.
+
+<details>
+<summary>Watch · Sell diamonds four at a time</summary>
+
+![A stocked chest becomes a shop with a price of 100 per bundle](docs/images/shop.gif)
+
+</details>
+
+### Check the daily tax before buying land
+
+Mark opposite corners with a golden shovel, or stand at each corner and run `/land pos1` and `/land pos2` in turn. Use `/land claim` to check the purchase price and daily tax before you buy.
+
+The 16 by 17 plot here costs 1,329 up front and 38 per day. Prices vary by server. Stand inside the plot and run `/land info` to inspect it after purchase.
+
+<details>
+<summary>Watch · Check the daily tax before buying land</summary>
+
+![Selecting opposite corners and buying a 16 by 17 plot](docs/images/land.gif)
+
+</details>
+
+### Choose how to sell your diamonds
+
+| Goal | Where to look |
+|---|---|
+| Set a fixed price | Compare unit prices in `/ah` |
+| Let buyers bid | Open the auctions with `/auction` |
+| Find someone already looking for diamonds | Check buy orders with `/orders` |
 
 ## Commands and permissions
 

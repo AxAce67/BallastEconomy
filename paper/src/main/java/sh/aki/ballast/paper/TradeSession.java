@@ -1,6 +1,7 @@
 package sh.aki.ballast.paper;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +15,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import sh.aki.ballast.core.Money;
-import sh.aki.ballast.core.Reason;
+import sh.aki.ballast.core.market.DeliveryStore.Parcel;
 import sh.aki.ballast.core.Status;
 
 /**
@@ -47,8 +48,6 @@ final class TradeSession {
     private final Side a;
     private final Side b;
     private boolean paying;
-    /** How the payment went, set by the worker; read when the server stops in the middle of it. */
-    private volatile Status paid;
     private boolean over;
 
     TradeSession(BallastPlugin plugin, Trades trades, Player a, Player b) {
@@ -146,108 +145,70 @@ final class TradeSession {
     // --- Finishing --------------------------------------------------------------------------------------------
 
     private void pay() {
+        var deliveries = plugin.deliveries();
+        List<Parcel> items = new ArrayList<>();
+        for (Side side : List.of(a, b)) {
+            for (ItemStack item : side.offer) {
+                if (item != null) items.add(new Parcel(side.player.getUniqueId(), Items.encode(item)));
+            }
+        }
         paying = true;
-        paid = null;
-        Accounts accounts = plugin.accounts();
+        var first = a.player.getUniqueId();
+        var second = b.player.getUniqueId();
         long fromA = a.money;
         long fromB = b.money;
-        accounts.async(() -> {
-            Status s = accounts.store().transaction(tx -> {
-                Status r = Status.OK;
-                if (fromA > 0) {
-                    r = tx.transfer(a.player.getUniqueId(), b.player.getUniqueId(), Money.of(fromA), Reason.TRADE,
-                            "trade");
-                }
-                if (r == Status.OK && fromB > 0) {
-                    r = tx.transfer(b.player.getUniqueId(), a.player.getUniqueId(), Money.of(fromB), Reason.TRADE,
-                            "trade");
-                }
-                return r;
-            }, r -> r == Status.OK);
-            paid = s;
-            accounts.refresh(a.player.getUniqueId());
-            accounts.refresh(b.player.getUniqueId());
-            Bukkit.getScheduler().runTask(plugin, () -> finish(s));
-        }, () -> {
-            if (paid == null) {
-                paid = Status.INVALID;
+        Accounts accounts = plugin.accounts();
+        accounts.submit(() -> {
+            deliveries.store.deposit(items);
+            try {
+                return deliveries.store.exchange(first, second, fromA, fromB, items);
+            } catch (SQLException | RuntimeException e) {
+                // Ownership in the escrow, even after an uncertain commit, is authoritative.
+                plugin.getLogger().log(java.util.logging.Level.SEVERE, "Trade settlement failed", e);
+                return Status.INVALID;
             }
-            Bukkit.getScheduler().runTask(plugin, () -> finish(paid));
-        });
+        }, result -> {
+            plugin.onMain(() -> finish(result));
+            accounts.refresh(first);
+            accounts.refresh(second);
+        }, () -> plugin.onMain(() -> {
+            paying = false;
+            cancel(null);
+        }));
     }
 
-    private void finish(Status s) {
-        if (over || !paying) {
-            return;
-        }
-        paying = false;
-        if (s != Status.OK) {
-            a.ready = false;
-            b.ready = false;
-            for (Side side : List.of(a, b)) {
-                plugin.messages().send(side.player, s == Status.NOT_ENOUGH ? "trade.no-money" : "error");
-            }
-            // Closing the menu does nothing while the money moves, so look whether someone did.
-            if (!watching(a) || !watching(b)) {
-                cancel(null);
-                return;
-            }
-            render();
-            return;
-        }
+    private void finish(Status result) {
+        if (over) return;
         over = true;
-        for (Side side : List.of(a, b)) {
-            for (ItemStack item : other(side).offer) {
-                if (item != null) {
-                    deliver(side.player, item);
-                }
-            }
-            side.player.closeInventory();
-            plugin.messages().send(side.player, "trade.done", Placeholder.unparsed("player",
-                    other(side).player.getName()));
-            side.player.playSound(side.player.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.8f, 1f);
-        }
+        paying = false;
         trades.ended(this);
+        for (Side side : List.of(a, b)) {
+            Arrays.fill(side.offer, null);
+            Player player = Bukkit.getPlayer(side.player.getUniqueId());
+            if (player != null && plugin.isEnabled()) plugin.deliveries().resume(player, false);
+        }
+        for (Side side : List.of(a, b)) {
+            if (watching(side)) side.player.closeInventory();
+            if (!side.player.isOnline()) continue;
+            if (result == Status.OK) {
+                plugin.messages().send(side.player, "trade.done", Placeholder.unparsed("player",
+                        other(side).player.getName()));
+                side.player.playSound(side.player.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.8f, 1f);
+            } else {
+                plugin.messages().send(side.player, result == Status.NOT_ENOUGH ? "trade.no-money" : "error");
+            }
+        }
     }
 
     private static boolean watching(Side s) {
         return s.player.isOnline() && s.player.getOpenInventory().getTopInventory().getHolder(false) == s.menu;
     }
 
-    /**
-     * The server is stopping. If the money is moving, waits for it (the worker is still running) and then swaps
-     * or hands back according to how it went, so nobody pays without getting the items. Main thread.
-     */
+    /** A pending payment owns its offers until the serial worker settles them, including during shutdown. */
     void stop() {
-        if (over) {
-            return;
-        }
-        if (paying) {
-            long until = System.currentTimeMillis() + 10_000;
-            while (paid == null && System.currentTimeMillis() < until) {
-                try {
-                    Thread.sleep(10);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-            Status s = paid;
-            if (s == null) {
-                plugin.getLogger().severe("A trade between " + a.player.getName() + " and " + b.player.getName()
-                        + " was paying when the server stopped; check their balances. Items go back to their owners.");
-                paying = false;
-            } else {
-                finish(s);
-                if (over) {
-                    return;
-                }
-            }
-        }
-        cancel(null);
+        if (!paying) cancel(null);
     }
 
-    /** Ends the trade without swapping: everyone gets their own items back. */
     void cancel(Player who) {
         if (over) {
             return;

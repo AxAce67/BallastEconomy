@@ -429,13 +429,16 @@ public final class EconomyStore {
     /** Runs {@code work} in a transaction, committed when {@code keep} says so, and retried if it collided. */
     private <T> T inTransaction(Work<T> work, Predicate<T> keep) throws SQLException {
         for (int attempt = 1; ; attempt++) {
+            T result = null;
+            boolean committed = false;
             try (Connection c = db.getConnection()) {
                 c.setAutoCommit(false);
                 moved.get()[0] = false;
                 try {
-                    T result = work.run(c);
+                    result = work.run(c);
                     if (keep.test(result)) {
                         c.commit();
+                        committed = true;
                         if (moved.get()[0]) {
                             afterMoney.run();
                         }
@@ -444,6 +447,7 @@ public final class EconomyStore {
                     }
                     return result;
                 } catch (SQLException | RuntimeException e) {
+                    if (committed) throw e;
                     c.rollback();
                     if (attempt < TRIES && retryable(e)) {
                         continue;
@@ -452,6 +456,12 @@ public final class EconomyStore {
                 } finally {
                     c.setAutoCommit(true);
                 }
+            } catch (SQLException | RuntimeException e) {
+                if (!committed) throw e;
+                // The ledger and the items have already moved. A broken signal or connection
+                // cleanup cannot turn this into a failed transaction or authorize a refund.
+                LOG.log(java.util.logging.Level.SEVERE, "Post-commit notification or cleanup failed", e);
+                return result;
             }
         }
     }

@@ -73,6 +73,9 @@ public final class BallastPlugin extends JavaPlugin {
     private volatile Auctions auctions;
     private volatile Orders orders;
     private Trades trades;
+    private Deliveries deliveries;
+
+    Deliveries deliveries() { return deliveries; }
     private Dialogs dialogs;
     private String serverName;
     private volatile Accounts accounts;
@@ -92,6 +95,7 @@ public final class BallastPlugin extends JavaPlugin {
                     settings.serverName(), System::currentTimeMillis);
             store.migrate();
             accounts = new Accounts(store, settings.currency(), getLogger());
+            deliveries = new Deliveries(this, store);
             serverName = settings.serverName();
             dialogs = new Dialogs(this);
             if (settings.marketEnabled()) {
@@ -239,6 +243,7 @@ public final class BallastPlugin extends JavaPlugin {
         pm.registerEvents(joins, this);
         // After /reload or a late load, players already here need their accounts too.
         Bukkit.getOnlinePlayers().forEach(joins::arrived);
+        Bukkit.getOnlinePlayers().forEach(p -> deliveries.resume(p, false));
         pm.registerEvents(new Menu.Clicks(), this);
         if (dialogs.listener() != null) {
             pm.registerEvents(dialogs.listener(), this);

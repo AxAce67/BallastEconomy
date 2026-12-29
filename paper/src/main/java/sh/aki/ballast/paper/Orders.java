@@ -239,8 +239,7 @@ final class Orders {
         List<String> encoded = taken.stream().map(Items::encode).toList();
         UUID me = player.getUniqueId();
         double fee = plugin.market().salesFee();
-        a.async(() -> {
-            OrderStore.Filled r = store.fill(o.id(), me, count, encoded, fee);
+        a.submit(() -> store.fill(o.id(), me, count, encoded, fee), r -> {
             if (r.status() != Status.OK) {
                 for (ItemStack i : taken) {
                     plugin.market().giveBack(me, i);
@@ -262,7 +261,7 @@ final class Orders {
             if (buyer != null) {
                 m.send(buyer, "order.filled", Placeholder.component("item", what),
                         Placeholder.unparsed("player", player.getName()));
-                Bukkit.getScheduler().runTask(plugin, () -> plugin.market().deliver(buyer));
+                plugin.onMain(() -> plugin.market().deliver(buyer));
             }
         }, () -> {
             for (ItemStack i : taken) {

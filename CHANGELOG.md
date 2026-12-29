@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.2 - 2026-12-30
+
+### Fixed
+
+- A failed notification could return an item to the seller after the market had already listed it
+- A server shutdown during a trade could return items even though the payment had gone through
+- A restart while collecting mail could deliver an item twice or leave it undelivered
+
 ## 0.3.1 - 2026-12-25
 
 ### Fixed

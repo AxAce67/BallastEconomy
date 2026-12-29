@@ -80,6 +80,7 @@ final class JoinListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     void onArrive(PlayerJoinEvent event) {
         arrived(event.getPlayer());
+        plugin.deliveries().resume(event.getPlayer(), true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

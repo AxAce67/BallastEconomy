@@ -172,4 +172,16 @@ final class Accounts {
     interface SqlTask {
         void run() throws Exception;
     }
+
+    /** Once the database call returns, notification failures must never run the refund callback. */
+    <T> void submit(java.util.concurrent.Callable<T> database, java.util.function.Consumer<T> after, Runnable refund) {
+        async(() -> {
+            T result = database.call();
+            try {
+                after.accept(result);
+            } catch (RuntimeException e) {
+                log.log(Level.SEVERE, "Post-transaction callback failed; the database result stands", e);
+            }
+        }, refund);
+    }
 }

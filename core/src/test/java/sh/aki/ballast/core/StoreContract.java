@@ -40,6 +40,7 @@ import sh.aki.ballast.core.land.Option;
 import sh.aki.ballast.core.land.Plot;
 import sh.aki.ballast.core.land.Role;
 import sh.aki.ballast.core.market.AuctionStore;
+import sh.aki.ballast.core.market.DeliveryStore;
 import sh.aki.ballast.core.market.Listing;
 import sh.aki.ballast.core.market.Mail;
 import sh.aki.ballast.core.market.MarketStore;
@@ -80,7 +81,7 @@ abstract class StoreContract {
             return;
         }
         try (Connection c = db.getConnection(); Statement s = c.createStatement()) {
-            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "shops", "shops_on_map", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "price_index", "tuning", "tuning_log", "tuning_versions")) {
+            for (String t : List.of("accounts", "ledger", "meta", "job_members", "job_stats", "listings", "mail", "deliveries", "shops", "shops_on_map", "auctions", "orders", "claims", "claim_people", "land_sales", "plots", "quests", "boosts", "web_tokens", "web_sessions", "price_index", "tuning", "tuning_log", "tuning_versions")) {
                 s.execute("DROP TABLE IF EXISTS " + prefix + t);
             }
         }
@@ -1162,5 +1163,95 @@ abstract class StoreContract {
             total += store.account(id).orElseThrow().balance().amount();
         }
         assertEquals(400, total);
+    }
+
+    @Test
+    void crashBetweenMailboxAndInventoryLeavesOneRecoverableParcel() throws Exception {
+        var mail = new MarketStore(store);
+        mail.migrate();
+        mail.send(alice, "diamond", "order");
+        UUID node = UUID.randomUUID();
+        var d = new DeliveryStore(store, node);
+        long id = mail.mail(alice, 1).getFirst().id();
+        assertTrue(!d.take(id, bob));
+        assertTrue(d.take(id, alice));
+        assertTrue(!d.take(id, alice));
+        assertEquals(0, mail.mailCount(alice));
+        var restarted = new DeliveryStore(store, node);
+        var parcel = restarted.pending(alice).getFirst();
+        assertEquals("diamond", parcel.item());
+        assertTrue(new DeliveryStore(store, UUID.randomUUID()).pending(alice).isEmpty());
+        restarted.acknowledge(bob, List.of(parcel.id()));
+        assertEquals(1, restarted.pending(alice).size());
+        restarted.acknowledge(alice, List.of(parcel.id()));
+        restarted.acknowledge(alice, List.of(parcel.id()));
+        assertTrue(d.pending(alice).isEmpty());
+    }
+
+    @Test
+    void tradeOwnershipCommitsWithMoneyEvenWithoutCallback() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        UUID node = UUID.randomUUID();
+        var d = new DeliveryStore(store, node);
+        var item = new DeliveryStore.Parcel(alice, "diamond");
+        var items = List.of(item);
+        d.deposit(items);
+        assertEquals(Status.NOT_ENOUGH, d.exchange(alice, bob, 2000, 0, items));
+        assertEquals(items, d.pending(alice));
+        assertEquals(Status.OK, d.exchange(alice, bob, 0, 100, items));
+        var restarted = new DeliveryStore(store, node);
+        assertEquals("diamond", restarted.pending(bob).getFirst().item());
+        assertTrue(restarted.pending(alice).isEmpty());
+        assertEquals(Status.INVALID, d.exchange(alice, bob, 0, 100, items));
+        assertEquals(Money.of(900), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(1100), store.account(alice).orElseThrow().balance());
+    }
+
+    @Test
+    void signalFailureCannotReverseCommittedListing() throws Exception {
+        var market = new MarketStore(store);
+        market.migrate();
+        store.open(alice, "Alice", START);
+        store.afterMoney(() -> { throw new IllegalStateException("signal unavailable"); });
+        var result = market.list(alice, "one", "diamond", "Diamond", 1, Money.of(500), Money.of(5),
+                clock.get() + 100_000, "test");
+        assertEquals(Status.OK, result.status());
+        assertEquals(Money.of(995), store.account(alice).orElseThrow().balance());
+        assertEquals(1, market.count(alice));
+    }
+
+    @Test
+    void slowPaymentSettlesAfterShutdownWithoutReturningTheOfferTwice() throws Exception {
+        store.open(alice, "Alice", START);
+        store.open(bob, "Bob", START);
+        UUID node = UUID.randomUUID();
+        var deliveries = new DeliveryStore(store, node);
+        var offers = List.of(new DeliveryStore.Parcel(alice, "diamond"), new DeliveryStore.Parcel(bob, "coal"));
+        var deposited = new java.util.concurrent.CountDownLatch(1);
+        var resume = new java.util.concurrent.CountDownLatch(1);
+        try (ExecutorService worker = Executors.newSingleThreadExecutor()) {
+            Future<Status> payment = worker.submit(() -> {
+                deliveries.deposit(offers);
+                deposited.countDown();
+                if (!resume.await(15, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("timeout");
+                return deliveries.exchange(alice, bob, 0, 300, offers);
+            });
+            try {
+                assertTrue(deposited.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                worker.shutdown();
+                assertTrue(!payment.isDone());
+                assertEquals("diamond", deliveries.pending(alice).getFirst().item());
+                assertEquals("coal", deliveries.pending(bob).getFirst().item());
+            } finally {
+                resume.countDown();
+            }
+            assertEquals(Status.OK, payment.get(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        var restarted = new DeliveryStore(store, node);
+        assertEquals(List.of("coal"), restarted.pending(alice).stream().map(DeliveryStore.Parcel::item).toList());
+        assertEquals(List.of("diamond"), restarted.pending(bob).stream().map(DeliveryStore.Parcel::item).toList());
+        assertEquals(Money.of(700), store.account(bob).orElseThrow().balance());
+        assertEquals(Money.of(1300), store.account(alice).orElseThrow().balance());
     }
 }

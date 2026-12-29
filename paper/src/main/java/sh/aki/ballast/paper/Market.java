@@ -132,9 +132,8 @@ final class Market {
         Settings s = settings;
         long expires = System.currentTimeMillis() + s.days() * 86_400_000L;
         UUID id = player.getUniqueId();
-        plugin.accounts().async(() -> {
-            MarketStore.Listed r = store.list(id, Items.encode(listed), Items.key(listed), Items.name(listed), count,
-                    Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName(), s.maxListings());
+        plugin.accounts().submit(() -> store.list(id, Items.encode(listed), Items.key(listed), Items.name(listed), count,
+                Money.of(price), Money.of(listingFee(price)), expires, plugin.serverName(), s.maxListings()), r -> {
             if (r.status() == Status.INVALID && r.id() == MarketStore.LIMIT) {
                 giveBack(id, listed);
                 m.send(player, "market.sell.too-many", Placeholder.unparsed("max", Integer.toString(s.maxListings())));
@@ -297,6 +296,7 @@ final class Market {
 
     /** Hands over as much of the player's mail as fits in their inventory. Main thread. */
     void deliver(Player player) {
+        plugin.deliveries().resume(player, false);
         Messages m = plugin.messages();
         UUID id = player.getUniqueId();
         plugin.accounts().async(() -> {
@@ -322,30 +322,13 @@ final class Market {
             return;
         }
         UUID id = player.getUniqueId();
+        List<Mail> readable = mail.stream().filter(mm -> Items.decodeOrNull(mm.item()) != null).toList();
+        if (readable.size() != mail.size()) plugin.messages().send(player, "market.unreadable");
         plugin.accounts().async(() -> {
-            int got = 0;
-            boolean unreadable = false;
             try {
-                for (Mail mm : mail) {
-                    ItemStack item = Items.decodeOrNull(mm.item());
-                    if (item == null) {
-                        // Stays in the mailbox, for a server that can read it.
-                        unreadable = true;
-                    } else if (store.claim(mm.id(), id)) {
-                        // One by one, so a failure later leaves none claimed and not given. If they left meanwhile,
-                        // it goes back into the mailbox.
-                        giveBack(id, item);
-                        got++;
-                    }
-                }
+                for (Mail mm : readable) plugin.deliveries().store.take(mm.id(), id);
             } finally {
-                if (got > 0) {
-                    plugin.messages().send(player, "mail.received", Placeholder.unparsed("count",
-                            Integer.toString(got)));
-                }
-                if (unreadable) {
-                    plugin.messages().send(player, "market.unreadable");
-                }
+                plugin.onMain(() -> plugin.deliveries().resume(player, false));
             }
         }, () -> plugin.messages().send(player, "error"));
     }

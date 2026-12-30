@@ -23,7 +23,7 @@ body:
     attributes:
       label: "BallastEconomy version"
       description: "`/version BallastEconomy` shows it."
-      placeholder: "0.3.2"
+      placeholder: "0.3.3"
     validations:
       required: true
   - type: input

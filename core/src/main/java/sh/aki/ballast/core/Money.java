@@ -32,7 +32,9 @@ public record Money(long amount) implements Comparable<Money> {
      * The one place this is worked out, so what a player is told always matches what was paid.
      */
     public static long cut(long amount, double rate) {
-        return Math.min(amount, Math.max(0, (long) Math.floor(amount * rate)));
+        if (amount <= 0 || !(rate > 0)) return 0;
+        if (rate >= 1) return amount;
+        return java.math.BigDecimal.valueOf(rate).multiply(java.math.BigDecimal.valueOf(amount)).longValue();
     }
 
     public boolean covers(Money other) {

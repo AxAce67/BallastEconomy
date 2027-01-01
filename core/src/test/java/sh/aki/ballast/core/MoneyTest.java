@@ -35,4 +35,11 @@ class MoneyTest {
         assertEquals(10, Money.cut(10, 1.5));
         assertEquals(0, Money.cut(10, -0.1));
     }
+
+    @Test
+    void decimalFee() {
+        assertEquals(29, Money.cut(100, 0.29));
+        assertEquals(28, Money.cut(99, 0.29));
+        assertEquals(Long.MAX_VALUE / 2, Money.cut(Long.MAX_VALUE, 0.5));
+    }
 }
